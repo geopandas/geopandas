@@ -126,12 +126,47 @@ The default spatial index in GeoPandas currently supports the following values f
 defined in the
 `Shapely documentation <http://shapely.readthedocs.io/en/latest/manual.html#binary-predicates>`__:
 
-* `intersects`
-* `contains`
-* `within`
-* `touches`
-* `crosses`
-* `overlaps`
+* :meth:`~geopandas.GeoSeries.intersects`
+* :meth:`~geopandas.GeoSeries.contains`
+* :meth:`~geopandas.GeoSeries.within`
+* :meth:`~geopandas.GeoSeries.touches`
+* :meth:`~geopandas.GeoSeries.crosses`
+* :meth:`~geopandas.GeoSeries.overlaps`
+* :meth:`~geopandas.GeoSeries.covers`
+* :meth:`~geopandas.GeoSeries.covered_by`
+* :meth:`~geopandas.GeoSeries.contains_properly`
+* :meth:`~geopandas.GeoSeries.dwithin` (requires the ``distance`` argument)
+
+Predicates are evaluated from the left geometry to the right geometry. For a
+point-in-polygon join, ``predicate="within"`` matches points in a polygon's
+interior. To include points on the polygon boundary, use ``predicate="covered_by"``.
+Reversing the inputs also reverses the relationship: a polygon ``contains`` an
+interior point and ``covers`` a point in its interior or on its boundary.
+
+For example, the second point below lies on the polygon's boundary:
+
+.. ipython:: python
+
+   from shapely.geometry import Point, box
+
+   points = geopandas.GeoDataFrame(
+       {"name": ["interior", "boundary"]},
+       geometry=[Point(1, 1), Point(0, 1)],
+       crs="EPSG:3857",
+   )
+   polygons = geopandas.GeoDataFrame(geometry=[box(0, 0, 2, 2)], crs=points.crs)
+   points.sjoin(polygons, predicate="within")["name"].tolist()
+   points.sjoin(polygons, predicate="covered_by")["name"].tolist()
+
+Use ``predicate="dwithin"`` to match geometries up to a specified distance
+apart. Distances are measured in the units of the coordinate reference system;
+use a projected CRS suitable for your area when working with distances in
+meters.
+
+.. ipython:: python
+
+   nearby = geopandas.GeoDataFrame(geometry=[Point(3, 1)], crs=points.crs)
+   nearby.sjoin(polygons, predicate="dwithin", distance=1)
 
 **how**
 
