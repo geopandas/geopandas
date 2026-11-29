@@ -11,10 +11,13 @@ New features and improvements:
 
 Bug fixes:
 
-- Fix the colorbar being shrunk when plotting with a ``"compressed"`` matplotlib
+- Fix the colorbar being shrunk when plotting with a `"compressed"` matplotlib
   layout, which already sizes the colorbar to match the map (#3885).
 - `GeoDataFrame.explode()` now correctly handles being passed a geometry column
-  besides the active geometry column (#3909)
+  besides the active geometry column (#3909).
+- Fix hangling of attributes passed as list-like to `ec`, `fc`, and `ls` style keywords 
+  in static plotting (#3900).
+
 
 ## Version 1.2.0 (September 28, 2026)
 
