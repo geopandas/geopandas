@@ -1,6 +1,6 @@
 # Changelog
 
-## Version 1.2.1 (Decmber 2, 2026)
+## Version 1.2.1 (December 2, 2026)
 
 Change to a new feature in 1.2.0:
 
