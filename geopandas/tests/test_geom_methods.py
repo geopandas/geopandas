@@ -22,11 +22,17 @@ from shapely.ops import unary_union
 
 from geopandas import GeoDataFrame, GeoSeries
 from geopandas._compat import GEOS_GE_312, HAS_PYPROJ
+from geopandas._geodesic import geodesic_area, geodesic_length
 from geopandas.base import GeoPandasBase
 
 import pytest
 from geopandas.testing import assert_geodataframe_equal
-from geopandas.tests.util import assert_geoseries_equal, geom_almost_equals, geom_equals
+from geopandas.tests.util import (
+    assert_geoseries_equal,
+    geom_almost_equals,
+    geom_equals,
+    with_option,
+)
 from numpy.testing import assert_array_equal
 from pandas.testing import assert_frame_equal, assert_index_equal, assert_series_equal
 
@@ -552,8 +558,10 @@ class TestGeomMethods:
 
     @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
     def test_area_crs_warn(self):
-        with pytest.warns(UserWarning, match="Geometry is in a geographic CRS"):
+        with pytest.warns(UserWarning, match="Geometry is in a geographic CRS") as rec:
             self.g4.area
+        assert "geopandas.options.geodesic_calculation = True" in str(rec[0].message)
+        assert "GeoPandas 2.0" in str(rec[0].message)
 
     def test_bounds(self):
         # Set columns to get the order right
@@ -668,8 +676,83 @@ class TestGeomMethods:
 
     @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
     def test_length_crs_warn(self):
-        with pytest.warns(UserWarning, match="Geometry is in a geographic CRS"):
+        with pytest.warns(UserWarning, match="Geometry is in a geographic CRS") as rec:
             self.g4.length
+        assert "geopandas.options.geodesic_calculation = True" in str(rec[0].message)
+        assert "GeoPandas 2.0" in str(rec[0].message)
+
+    @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
+    def test_geodesic_area(self):
+        with with_option("geodesic_calculation", True):
+            multi = MultiPolygon([self.sq, self.t3])
+            s = GeoSeries([self.sq, self.nested_squares, multi], crs=4326)
+            expected = Series(geodesic_area(s.array), index=s.index)
+
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                result = s.area
+                result_df = GeoDataFrame(geometry=s).area
+
+            assert_series_equal(result, expected)
+            assert_series_equal(result_df, expected)
+
+    @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
+    def test_geodesic_length(self):
+        with with_option("geodesic_calculation", True):
+            s = GeoSeries(
+                [
+                    self.l1,
+                    MultiLineString([self.l1, self.l2]),
+                    self.sq,
+                    MultiPolygon([self.sq, self.t3]),
+                    self.sq.exterior,
+                ],
+                crs=4326,
+            )
+            expected = Series(geodesic_length(s.array), index=s.index)
+
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                result = s.length
+                result_df = GeoDataFrame(geometry=s).length
+
+            assert_series_equal(result, expected)
+            assert_series_equal(result_df, expected)
+
+    @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
+    @pytest.mark.parametrize("attr", ["area", "length"])
+    @pytest.mark.parametrize("crs", [3857, None])
+    def test_geodesic_option_only_applies_to_geographic_crs(self, attr, crs):
+        s = GeoSeries([self.sq, self.nested_squares, None], crs=crs)
+        planar = getattr(s, attr)
+
+        with with_option("geodesic_calculation", True):
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                result = getattr(s, attr)
+
+            assert_series_equal(result, planar)
+
+    @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
+    @pytest.mark.parametrize("attr", ["area", "length"])
+    def test_geodesic_uses_ellipsoid_of_crs(self, attr):
+        with with_option("geodesic_calculation", True):
+            wgs84 = getattr(GeoSeries([self.sq], crs=4326), attr)[0]
+            sphere = getattr(GeoSeries([self.sq], crs=4047), attr)[0]
+            assert wgs84 != sphere
+
+    @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
+    @pytest.mark.parametrize("geodesic", [False, True])
+    def test_crs_warn_other_ops_do_not_mention_geodesic_option(self, geodesic):
+        with with_option("geodesic_calculation", geodesic):
+            for op in (lambda s: s.buffer(1), lambda s: s.centroid):
+                with pytest.warns(
+                    UserWarning, match="Geometry is in a geographic CRS"
+                ) as rec:
+                    op(self.g4)
+                for r in rec:
+                    if "geographic CRS" in str(r.message):
+                        assert "geodesic_calculation" not in str(r.message)
 
     def test_count_coordinates(self):
         expected = Series(np.array([4, 5]), index=self.g1.index)

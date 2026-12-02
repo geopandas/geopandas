@@ -1,5 +1,16 @@
 # Changelog
 
+## Development version
+
+New features and improvements:
+
+- GeoPandas can now compute area and length of a geometry using geodesic computation
+  instead of a planar one, when geometries are in a geographic CRS. This can be
+  controlled by `geopandas.options.geodesic_calculation`, which is `False` by default.
+  When changed to `True`, both `.area` and `.length` attributes will automatically use
+  geodesic computation when needed. In GeoPandas 2.0, geodesic calculations will 
+  be enabled by default (#3615).
+
 ## Version 1.2.1 (December 2, 2026)
 
 Change to a new feature in 1.2.0:
