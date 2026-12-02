@@ -22,14 +22,11 @@ from shapely.ops import unary_union
 
 from geopandas import GeoDataFrame, GeoSeries
 from geopandas._compat import GEOS_GE_312, HAS_PYPROJ
+from geopandas._geodesic import geodesic_area, geodesic_length
 from geopandas.base import GeoPandasBase
 
 import pytest
 from geopandas.testing import assert_geodataframe_equal
-from geopandas.tests.test_geodesic import (
-    _reference_geodesic_area,
-    _reference_geodesic_length,
-)
 from geopandas.tests.util import (
     assert_geoseries_equal,
     geom_almost_equals,
@@ -684,21 +681,12 @@ class TestGeomMethods:
         assert "geopandas.options.geodesic_calculation = True" in str(rec[0].message)
         assert "GeoPandas 2.0" in str(rec[0].message)
 
-    @staticmethod
-    def _geod(crs=4326):
-        import pyproj
-
-        return pyproj.CRS(crs).get_geod()
-
     @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
     def test_geodesic_area(self):
         with with_option("geodesic_calculation", True):
-            geod = self._geod()
             multi = MultiPolygon([self.sq, self.t3])
             s = GeoSeries([self.sq, self.nested_squares, multi], crs=4326)
-            expected = Series(
-                [_reference_geodesic_area(g, geod) for g in s], index=s.index
-            )
+            expected = Series(geodesic_area(s.array), index=s.index)
 
             with warnings.catch_warnings():
                 warnings.simplefilter("error")
@@ -711,7 +699,6 @@ class TestGeomMethods:
     @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
     def test_geodesic_length(self):
         with with_option("geodesic_calculation", True):
-            geod = self._geod()
             s = GeoSeries(
                 [
                     self.l1,
@@ -722,9 +709,7 @@ class TestGeomMethods:
                 ],
                 crs=4326,
             )
-            expected = Series(
-                [_reference_geodesic_length(g, geod) for g in s], index=s.index
-            )
+            expected = Series(geodesic_length(s.array), index=s.index)
 
             with warnings.catch_warnings():
                 warnings.simplefilter("error")
@@ -752,15 +737,8 @@ class TestGeomMethods:
     @pytest.mark.parametrize("attr", ["area", "length"])
     def test_geodesic_uses_ellipsoid_of_crs(self, attr):
         with with_option("geodesic_calculation", True):
-            reference = {
-                "area": _reference_geodesic_area,
-                "length": _reference_geodesic_length,
-            }[attr]
             wgs84 = getattr(GeoSeries([self.sq], crs=4326), attr)[0]
             sphere = getattr(GeoSeries([self.sq], crs=4047), attr)[0]
-
-            assert wgs84 == pytest.approx(reference(self.sq, self._geod(4326)))
-            assert sphere == pytest.approx(reference(self.sq, self._geod(4047)))
             assert wgs84 != sphere
 
     @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")

@@ -14,6 +14,7 @@ from shapely.geometry import (
 
 import geopandas
 from geopandas._compat import HAS_PYPROJ
+from geopandas._geodesic import geodesic_area, geodesic_length
 from geopandas.array import from_shapely
 
 import pytest
@@ -78,7 +79,7 @@ def test_area(geod):
     arr = from_shapely([square, nested_squares, multi], crs=4326)
     expected = np.array([_reference_geodesic_area(g, geod) for g in arr])
 
-    result = arr._calculate_geodesic_area()
+    result = geodesic_area(arr)
 
     assert_allclose(result, expected)
     assert result[0] == pytest.approx(12308778361.47, rel=1e-6)
@@ -92,7 +93,7 @@ def test_area_hole_orientation(geod):
         [Polygon(shell, [hole]), Polygon(shell, [hole[::-1]]), Polygon(shell)],
         crs=4326,
     )
-    result = arr._calculate_geodesic_area()
+    result = geodesic_area(arr)
     assert result[0] == result[1]
     assert result[0] == pytest.approx(_reference_geodesic_area(arr[0], geod))
     assert result[0] < result[2]
@@ -110,7 +111,7 @@ def test_length(geod):
         crs=4326,
     )
     expected = np.array([_reference_geodesic_length(g, geod) for g in arr])
-    result = arr._calculate_geodesic_length()
+    result = geodesic_length(arr)
 
     assert_allclose(result, expected)
     assert result[2] == pytest.approx(443770.917, rel=1e-6)
@@ -124,7 +125,7 @@ def test_length_includes_interior_rings(geod):
     interior = geod.geometry_length(nested_squares.interiors[0])
     t3_len = geod.geometry_length(triangle.exterior)
 
-    result = arr._calculate_geodesic_length()
+    result = geodesic_length(arr)
 
     assert result[0] == pytest.approx(exterior + interior)
     assert result[1] == pytest.approx(exterior + interior + t3_len)
@@ -141,13 +142,16 @@ def test_length_includes_interior_rings(geod):
     ],
 )
 def test_are_length_missing_is_nan(attr, geoms):
-    method = f"_calculate_geodesic_{attr}"
+    if attr == "area":
+        method = geodesic_area
+    else:
+        method = geodesic_length
 
-    value = getattr(from_shapely([box(0, 0, 1, 1)], crs=4326), method)()[0]
+    value = method(from_shapely([box(0, 0, 1, 1)], crs=4326))[0]
     expected = np.array([np.nan if g is None else value for g in geoms])
 
     arr = from_shapely(geoms, crs=4326)
-    result = getattr(arr, method)()
+    result = method(arr)
 
     assert_allclose(result, expected)
 
@@ -169,11 +173,14 @@ def test_area_length_empty_and_non_polygonal(attr, geod):
     }[attr]
     expected = np.array([reference(g, geod) for g in geoms])
 
-    method = f"_calculate_geodesic_{attr}"
+    if attr == "area":
+        method = geodesic_area
+    else:
+        method = geodesic_length
     arr = from_shapely(geoms, crs=4326)
 
-    result = getattr(arr, method)()
-    empty = getattr(from_shapely([], crs=4326), method)()
+    result = method(arr)
+    empty = method(from_shapely([], crs=4326))
 
     assert_allclose(result, expected)
     assert result.dtype == "float64"
@@ -191,8 +198,8 @@ def test_area_length_geometry_collection(geod):
     t3_len = _reference_geodesic_length(triangle, geod)
     l1_len = _reference_geodesic_length(line1, geod)
 
-    area = arr._calculate_geodesic_area()
-    length = arr._calculate_geodesic_length()
+    area = geodesic_area(arr)
+    length = geodesic_length(arr)
 
     assert_allclose(area, np.array([sq_area, sq_area + t3_area]))
     assert_allclose(length, np.array([sq_len + l1_len, sq_len + t3_len + l1_len]))
@@ -204,9 +211,12 @@ def test_area_length_ignores_third_dimension(attr, geod):
     poly_3d = Polygon([(0, 0, 1), (1, 0, 2), (1, 1, 3), (0, 1, 4)])
     line_2d = LineString([(0, 0), (1, 0), (1, 1)])
     line_3d = LineString([(0, 0, 1), (1, 0, 2), (1, 1, 3)])
-    s = from_shapely([poly_2d, poly_3d, line_2d, line_3d], crs=4326)
+    arr = from_shapely([poly_2d, poly_3d, line_2d, line_3d], crs=4326)
 
-    result = getattr(s, f"_calculate_geodesic_{attr}")()
+    if attr == "area":
+        result = geodesic_area(arr)
+    else:
+        result = geodesic_length(arr)
 
     assert result[0] == result[1]
     assert result[2] == result[3]
@@ -214,14 +224,17 @@ def test_area_length_ignores_third_dimension(attr, geod):
 
 @pytest.mark.parametrize("attr", ["area", "length"])
 def test_area_length_uses_ellipsoid_of_crs(attr):
-    method = f"_calculate_geodesic_{attr}"
+    if attr == "area":
+        method = geodesic_area
+    else:
+        method = geodesic_length
     reference = {
         "area": _reference_geodesic_area,
         "length": _reference_geodesic_length,
     }[attr]
 
-    wgs84 = getattr(from_shapely([square], crs=4326), method)()[0]
-    sphere = getattr(from_shapely([square], crs=4047), method)()[0]
+    wgs84 = method(from_shapely([square], crs=4326))[0]
+    sphere = method(from_shapely([square], crs=4047))[0]
 
     assert wgs84 == pytest.approx(reference(square, _geod(4326)))
     assert sphere == pytest.approx(reference(square, _geod(4047)))
@@ -233,8 +246,8 @@ def test_area_length_naturalearth(naturalearth_lowres):
     arr = world.geometry.array
     geod = arr.crs.get_geod()
 
-    area = arr._calculate_geodesic_area()
-    length = arr._calculate_geodesic_length()
+    area = geodesic_area(arr)
+    length = geodesic_length(arr)
 
     assert np.isfinite(area).all()
     assert (area > 0).all()
