@@ -1,10 +1,10 @@
 # Changelog
 
-## Development version
+## Version 1.2.1 (December 2, 2026)
 
-New features and improvements:
+Change to a new feature in 1.2.0:
 
-- `add_plot` keyword in `GeoDataFrame.plot` and `GeoSeries.plot` now defaults to None. 
+- The `add_plot` keyword in `GeoDataFrame.plot` and `GeoSeries.plot` now defaults to None. 
   If None, labels are added only to axes without an existing label and, for axes shared 
   with others , only on the exterior of the grid (bottom for the x-axis, left for the 
   y-axis). If True, labels are added to all axes. If False, no labels are added (#3886).
@@ -17,7 +17,6 @@ Bug fixes:
   besides the active geometry column (#3909).
 - Fix hangling of attributes passed as list-like to `ec`, `fc`, and `ls` style keywords 
   in static plotting (#3900).
-
 
 ## Version 1.2.0 (September 28, 2026)
 
