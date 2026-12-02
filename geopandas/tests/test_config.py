@@ -47,10 +47,13 @@ def test_options_io_engine():
     geopandas.options.io_engine = None
 
 
-def test_options_geodesic_calculation(monkeypatch):
+def test_options_geodesic_calculation():
     assert geopandas.options.geodesic_calculation is False
-    monkeypatch.setattr(geopandas.options, "geodesic_calculation", True)
-    assert geopandas.options.geodesic_calculation is True
+    try:
+        geopandas.options.geodesic_calculation = True
+        assert geopandas.options.geodesic_calculation is True
+    finally:
+        geopandas.options.geodesic_calculation = False
 
     with pytest.raises(ValueError):
         geopandas.options.geodesic_calculation = "abc"
