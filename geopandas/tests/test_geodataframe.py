@@ -341,6 +341,7 @@ class TestDataFrame:
         df = self.df.set_geometry(np.int64(0))
         assert df.geometry.name == 0
 
+    @pytest.mark.xfail(not compat.PANDAS_GE_30, reason="bug in pandas<3")
     def test_set_geometry_mutltiindex_nat(self):
         df = pd.DataFrame(
             np.array([[0, 1], [2, 3]]),
