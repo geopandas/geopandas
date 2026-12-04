@@ -14,7 +14,7 @@ New features and improvements:
 Bug fixes:
 
 - Fixes `set_geometry` failing to assign an active geometry column on DataFrames with 
-  MultiIndex-ed columns where one level contains NaT (#3933).
+  MultiIndex-ed columns (#3933).
 
 ## Version 1.2.1 (December 2, 2026)
 

@@ -426,9 +426,13 @@ class GeoDataFrame(GeoPandasBase, DataFrame):
             if isinstance(level, DataFrame):
                 # MultiIndexed frame might return single-column Dataframe
                 if level.shape[1] == 1:
-                    col = pd.MultiIndex.from_product([[col], level.columns]).to_list()[
-                        0
-                    ]
+                    col = (
+                        col,
+                        *[
+                            level.columns.get_level_values(i)[0]
+                            for i in range(level.columns.nlevels)
+                        ],
+                    )
                     level = level.iloc[:, 0]
                 else:
                     raise ValueError(
