@@ -286,6 +286,11 @@ without manually downloading any file. This package aims at simplifying the requ
 of the data using few parameters such as the name and the subdivision levels.
 Outputs are served as `GeoDataFrame` in `epsg:4326`.
 
+#### [gridpin](https://github.com/gridpin/gridpin)
+`gridpin` is an offline geocoder that runs from one data file per country. Its `gridpin.geopy.GridPin` class can be
+passed as the `provider` of `geopandas.tools.geocode` and `geopandas.tools.reverse_geocode`, so addresses in a
+GeoDataFrame are geocoded on your own machine, without an API key or network access.
+
 ```{admonition} Expand this page
 Do know a package which should be here? [Let us
 know](https://github.com/geopandas/geopandas/issues) or [add it by
