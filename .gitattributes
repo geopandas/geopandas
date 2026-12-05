@@ -1,3 +1,5 @@
 geopandas/_version.py export-subst
 # GitHub syntax highlighting
 pixi.lock linguist-language=YAML linguist-generated=true
+# SCM syntax highlighting & preventing 3-way merges
+pixi.lock merge=binary linguist-language=YAML linguist-generated=true -diff
