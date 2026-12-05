@@ -14,6 +14,9 @@ expected to be available to pytest by the inherited pandas tests).
 
 """
 
+import pytest
+
+pytest.importorskip("spherely")
 import itertools
 import operator
 
