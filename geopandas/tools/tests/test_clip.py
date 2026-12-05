@@ -509,3 +509,10 @@ def test_clip_keep_geom_type_only_different_type(geoms):
     clipped_gs = gdf.geometry.clip(mask, keep_geom_type=True)
     assert clipped_gs.empty
     assert_geoseries_equal(clipped_gs, gdf.geometry.iloc[:0])
+
+
+def test_clip_keep_geom_type_points(point_gdf, single_rectangle_gdf):
+    """keep_geom_type=True preserves points clipped to a polygon mask."""
+    clipped = clip(point_gdf, single_rectangle_gdf, keep_geom_type=True)
+    expected = clip(point_gdf, single_rectangle_gdf, keep_geom_type=False)
+    assert_geodataframe_equal(clipped, expected)
