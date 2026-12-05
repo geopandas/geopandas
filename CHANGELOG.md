@@ -11,6 +11,11 @@ New features and improvements:
   geodesic computation when needed. In GeoPandas 2.0, geodesic calculations will 
   be enabled by default (#3615).
 
+Bug fixes:
+
+- `GeoSeries.unique()` now keeps a missing value in its result, consistent with pandas,
+  so that `nunique(dropna=False)` counts it.
+
 ## Version 1.2.1 (December 2, 2026)
 
 Change to a new feature in 1.2.0:
