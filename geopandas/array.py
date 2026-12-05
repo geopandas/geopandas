@@ -70,9 +70,9 @@ geometry_type_values = np.array(list(type_mapping.values()), dtype=object)
 
 
 class GeometryDtype(ExtensionDtype):
-    # name = "geometry"
-    na_value = None
-    engine = "planar"
+    # name = "geometry" # cannot be class property alone, dependent on engine type
+    na_value: ClassVar[None] = None
+    engine: Literal["planar", "spherical"] = "planar"
 
     _metadata = ("engine",)
 
@@ -96,8 +96,8 @@ class GeometryDtype(ExtensionDtype):
             raise TypeError(
                 f"'construct_from_string' expects a string, got {type(string)}"
             )
-        elif string == cls.name:
-            return cls()
+        elif string in ("geometry", "geometry[planar]"):
+            return cls(engine="planar")
         elif string == "geometry[spherical]":
             return cls(engine="spherical")
         else:
@@ -123,6 +123,10 @@ class GeometryDtype(ExtensionDtype):
 
     @property
     def name(self):
+        # TODO self.construct_from_string conventionally expects this to be a class
+        #   attribute but this needs to be an instance attribute because it depends
+        #   on `engine`
+        # TODO check if this is how e.g. CategoricalDtype does it
         # must be consistent with __str__
         if self.engine == "planar":
             return "geometry"

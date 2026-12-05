@@ -596,6 +596,9 @@ class TestMethods(extension_tests.BaseMethodsTests):
     def test_argmin_argmax(self):
         pass
 
+    def test_argsort_missing(self, data_missing_for_sorting):
+        super().test_argsort_missing(data_missing_for_sorting)
+
     @no_minmax
     def test_argmin_argmax_empty_array(self):
         pass

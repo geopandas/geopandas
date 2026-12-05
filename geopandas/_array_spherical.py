@@ -853,8 +853,14 @@ class GeographyArray(BaseGeometryArray):
 
         result = take(self._data, indices, allow_fill=allow_fill, fill_value=fill_value)
         # TODO check why this is needed
-        # if allow_fill and fill_value is None:
-        #     result[~shapely.is_valid_input(result)] = None
+        # MR: empirically this is needed for take to behave right,
+        # docs for take say:
+        # Fill value to use for NA-indices when `allow_fill` is True.
+        #         This may be ``None``, in which case the default NA value for
+        #         the type (``self.dtype.na_value``) is used.
+        #
+        if allow_fill and fill_value is None:
+            result[~spherely.is_geography(result)] = None
         return GeographyArray(result, crs=self.crs)
 
     # compat for pandas < 3.0
@@ -892,15 +898,38 @@ class GeographyArray(BaseGeometryArray):
         -------
         GeometryArray
         """
+        # TODO verbatim port, consolidate code?
         if method is not None:
             raise NotImplementedError("fillna with a method is not yet supported")
 
+        mask = self.isna()
         if copy:
             new_values = self.copy()
         else:
             new_values = self
 
-        # spherely does not yet support missing values
+        if not mask.any():
+            return new_values
+
+        if limit is not None and limit < len(self):
+            modify = mask.cumsum() > limit
+            if modify.any():
+                mask[modify] = False
+
+        if isna(value):
+            value = [None]
+        elif _is_scalar_geometry(value):
+            value = [value]
+        elif isinstance(value, GeographyArray):
+            value = value[mask]
+        else:
+            raise TypeError(
+                "'value' parameter must be None, a scalar geometry, or a GeoSeries, "
+                f"but you passed a {type(value).__name__!r}"
+            )
+        value_arr = np.asarray(value, dtype=object)
+
+        new_values._data[mask] = value_arr
         return new_values
 
     def astype(self, dtype, copy=True):
@@ -946,8 +975,7 @@ class GeographyArray(BaseGeometryArray):
 
     def isna(self):
         """Boolean NumPy array indicating if each value is missing."""
-        # spherely does not yet support missing values
-        return np.full(self.shape, dtype="bool", fill_value=False)
+        return ~spherely.is_geography(self._data)
 
     def value_counts(
         self,

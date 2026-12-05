@@ -83,3 +83,6 @@ doc/test_pyogrio.gpkg
 *.egg-info
 pixi.toml
 pixi.lock
+# pixi environments
+.pixi/*
+!.pixi/config.toml
