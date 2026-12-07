@@ -12,7 +12,6 @@ from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
-import pyarrow as pa
 from pandas import ArrowDtype, DataFrame, Index, Series
 from pandas import read_parquet as pd_read_parquet
 
@@ -1817,12 +1816,12 @@ def parquet_path(tmp_path: Path) -> Path:
         ),
         pytest.param(
             {"dtype_backend": "pyarrow"},
-            pd.ArrowDtype(pa.int64()),
+            pd.ArrowDtype(pyarrow.int64()),
             id="pyarrow",
         ),
         pytest.param(
             {"to_pandas_kwargs": {"types_mapper": pd.ArrowDtype}},
-            pd.ArrowDtype(pa.int64()),
+            pd.ArrowDtype(pyarrow.int64()),
             id="explicit-arrow-mapper",
         ),
         pytest.param(
@@ -1835,7 +1834,7 @@ def parquet_path(tmp_path: Path) -> Path:
                 "dtype_backend": "pyarrow",
                 "to_pandas_kwargs": {"use_threads": False},
             },
-            pd.ArrowDtype(pa.int64()),
+            pd.ArrowDtype(pyarrow.int64()),
             id="backend-with-unrelated-pandas-option",
         ),
     ],
@@ -1882,9 +1881,14 @@ def test_read_parquet_dtype_backend_invalid(parquet_path, kwargs, error):
         read_parquet(parquet_path, **kwargs)
 
 
+@pytest.mark.skipif(
+    Version(pyarrow.__version__) < Version("19.0.0"),
+    reason="pyarrow < 19 cannot round-trip list columns",
+)
 def test_read_parquet_dtype_backend_pyarrow_list(tmp_path: Path):
     path = tmp_path / "list_int.parquet"
-    list_dtype = pd.ArrowDtype(pa.list_(pa.int64()))
+    list_int = pyarrow.list_(pyarrow.int64())
+    list_dtype = ArrowDtype(list_int)
     gdf = GeoDataFrame(
         {
             "list_int": pd.Series([[1, 1], [2, 2], [3, 3]], dtype=list_dtype),
