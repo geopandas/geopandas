@@ -36,3 +36,31 @@ And then select only the southern part of the country.
    southern_chile = chile.cx[:, :-50]
    @savefig chile_southern.png
    southern_chile.plot(figsize=(8, 8));
+
+
+Indexing and geometries
+-----------------------
+
+A row can contain both geometry and non-geometry values.
+Selecting one row therefore returns a pandas :class:`~pandas.Series`.
+Using the ``chile`` :class:`GeoDataFrame` above:
+
+.. ipython:: python
+
+   type(chile.iloc[0])
+   type(chile.iloc[[0]])
+
+Selecting a list of rows retains a :class:`GeoDataFrame`, so geographic properties and methods remain available.
+
+.. ipython:: python
+
+   chile.iloc[[0]].bounds
+
+The geometry column is a :class:`GeoSeries`.
+Selecting one item returns a Shapely geometry; selecting a list retains a :class:`GeoSeries`:
+
+.. ipython:: python
+
+   type(chile.geometry)
+   type(chile.geometry.iloc[0])
+   type(chile.geometry.iloc[[0]])
