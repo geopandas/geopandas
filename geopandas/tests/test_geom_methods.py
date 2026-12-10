@@ -1277,7 +1277,7 @@ class TestGeomMethods:
     def test_make_valid_method(self, method, keep_collapsed, expected):
         polygon = Polygon([(0, 0), (1, 1), (1, 2), (1, 1), (0, 0)])
         series = GeoSeries([polygon])
-        if GEOS_GE_315:
+        if GEOS_GE_315 and method == "linework":
             # recent GEOS now returns a merged LineString instead of MultiLineString
             expected = shapely.union_all([expected])
         expected = GeoSeries([expected])
