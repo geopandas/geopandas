@@ -341,6 +341,38 @@ class TestDataFrame:
         df = self.df.set_geometry(np.int64(0))
         assert df.geometry.name == 0
 
+    @pytest.mark.xfail(not compat.PANDAS_GE_30, reason="bug in pandas<3")
+    def test_set_geometry_mutltiindex(self):
+        df = pd.DataFrame(
+            np.array([[0, 1], [2, 3]]),
+            columns=pd.MultiIndex.from_arrays(
+                (["count", "count"], pd.date_range("2026-12-01", periods=2))
+            ),
+        )
+        df[("origin", pd.NaT)] = [Point(1, 2), Point(3, 4)]
+        result = df.set_geometry("origin")
+
+        assert result.shape == (2, 3)
+        assert result.geometry.name == ("origin", np.nan)
+
+    @pytest.mark.xfail(not compat.PANDAS_GE_30, reason="bug in pandas<3")
+    def test_set_geometry_mutltiindex_3levels(self):
+        df = pd.DataFrame(
+            np.array([[0, 1], [2, 3]]),
+            columns=pd.MultiIndex.from_arrays(
+                (
+                    ["count", "count"],
+                    ["foo", "bar"],
+                    pd.date_range("2026-12-01", periods=2),
+                )
+            ),
+        )
+        df[("origin", None, pd.NaT)] = [Point(1, 2), Point(3, 4)]
+        result = df.set_geometry("origin")
+
+        assert result.shape == (2, 3)
+        assert result.geometry.name == ("origin", np.nan, np.nan)
+
     def test_get_geometry_invalid(self):
         df = GeoDataFrame()
         # no column "geometry" ever added
