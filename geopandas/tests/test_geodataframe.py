@@ -1486,7 +1486,8 @@ class TestConstructor:
         # GH1763 https://github.com/geopandas/geopandas/issues/1763
         crs = "EPSG:4326"
         df = pd.DataFrame(
-            [[1, 0], [0, 1]], columns=[["location", "location"], ["x", "y"]]
+            [[1, 0], [0, 1]],
+            columns=pd.MultiIndex.from_arrays([["location", "location"], ["x", "y"]]),
         )
         x_col = df["location", "x"]
         y_col = df["location", "y"]
@@ -1505,11 +1506,13 @@ class TestConstructor:
         crs = "EPSG:4326"
         df = pd.DataFrame(
             [[1, 0], [0, 1]],
-            columns=[
-                ["foo", "foo"],
-                ["location", "location"],
-                ["x", "y"],
-            ],
+            columns=pd.MultiIndex.from_arrays(
+                [
+                    ["foo", "foo"],
+                    ["location", "location"],
+                    ["x", "y"],
+                ]
+            ),
         )
 
         x_col = df["foo", "location", "x"]
@@ -1527,11 +1530,13 @@ class TestConstructor:
         crs = "EPSG:4326"
         df = pd.DataFrame(
             [[1, 0], [0, 1]],
-            columns=[
-                ["foo", "foo"],
-                ["location", "location"],
-                ["x", "y"],
-            ],
+            columns=pd.MultiIndex.from_arrays(
+                [
+                    ["foo", "foo"],
+                    ["location", "location"],
+                    ["x", "y"],
+                ]
+            ),
         )
 
         x_col = df["foo", "location", "x"]
@@ -1662,7 +1667,10 @@ def test_geodataframe_crs_colname():
     assert getattr(gdf, "crs") is None
 
     # test multiindex handling
-    df = pd.DataFrame([[1, 0], [0, 1]], columns=[["crs", "crs"], ["x", "y"]])
+    df = pd.DataFrame(
+        [[1, 0], [0, 1]],
+        columns=pd.MultiIndex.from_arrays([["crs", "crs"], ["x", "y"]]),
+    )
     x_col = df["crs", "x"]
     y_col = df["crs", "y"]
 
