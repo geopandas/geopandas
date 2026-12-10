@@ -6536,7 +6536,6 @@ GeometryCollection
         >>> s.build_area()
         0    POLYGON ((0 0, 0 3, 3 3, 3 0, 0 0), (1 1, 2 2,...
         1    POLYGON ((18 4, 4 2, 2 9, 8 12, 8 19, 16 16, 1...
-
         Name: polygons, dtype: geometry
 
         """
