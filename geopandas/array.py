@@ -1602,7 +1602,7 @@ class GeometryArray(ExtensionArray):
         """
         from pandas import factorize
 
-        _, uniques = factorize(self)
+        _, uniques = factorize(self, use_na_sentinel=False)
         return uniques
 
     @property
