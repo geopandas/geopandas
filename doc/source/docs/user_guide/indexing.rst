@@ -41,7 +41,7 @@ And then select only the southern part of the country.
 Indexing and geometries
 -----------------------
 
-A row can contain both geometry and non-geometry values.
+A row of a GeoDataFrame can contain both geometry and non-geometry values.
 Selecting one row therefore returns a pandas :class:`~pandas.Series`.
 Using the ``chile`` :class:`GeoDataFrame` above:
 
