@@ -230,39 +230,39 @@ def overlay(
 
     >>> geopandas.overlay(df1, df2, how='union')
         df1_data  df2_data                                           geometry
-    0       1.0       1.0                POLYGON ((2 2, 2 1, 1 1, 1 2, 2 2))
-    1       2.0       1.0                POLYGON ((2 2, 2 3, 3 3, 3 2, 2 2))
-    2       2.0       2.0                POLYGON ((4 4, 4 3, 3 3, 3 4, 4 4))
-    3       1.0       NaN      POLYGON ((2 0, 0 0, 0 2, 1 2, 1 1, 2 1, 2 0))
-    4       2.0       NaN  MULTIPOLYGON (((3 4, 3 3, 2 3, 2 4, 3 4)), ((4...
-    5       NaN       1.0  MULTIPOLYGON (((2 3, 2 2, 1 2, 1 3, 2 3)), ((3...
-    6       NaN       2.0      POLYGON ((3 5, 5 5, 5 3, 4 3, 4 4, 3 4, 3 5))
+    0       1.0       1.0                POLYGON ((1 2, 2 2, 2 1, 1 1, 1 2))
+    1       2.0       1.0                POLYGON ((3 2, 2 2, 2 3, 3 3, 3 2))
+    2       2.0       2.0                POLYGON ((3 4, 4 4, 4 3, 3 3, 3 4))
+    3       1.0       NaN      POLYGON ((2 1, 2 0, 0 0, 0 2, 1 2, 1 1, 2 1))
+    4       2.0       NaN  MULTIPOLYGON (((2 3, 2 4, 3 4, 3 3, 2 3)), ((4...
+    5       NaN       1.0  MULTIPOLYGON (((1 2, 1 3, 2 3, 2 2, 1 2)), ((3...
+    6       NaN       2.0      POLYGON ((3 4, 3 5, 5 5, 5 3, 4 3, 4 4, 3 4))
 
     >>> geopandas.overlay(df1, df2, how='intersection')
        df1_data  df2_data                             geometry
-    0         1         1  POLYGON ((2 2, 2 1, 1 1, 1 2, 2 2))
-    1         2         1  POLYGON ((2 2, 2 3, 3 3, 3 2, 2 2))
-    2         2         2  POLYGON ((4 4, 4 3, 3 3, 3 4, 4 4))
+    0         1         1  POLYGON ((1 2, 2 2, 2 1, 1 1, 1 2))
+    1         2         1  POLYGON ((3 2, 2 2, 2 3, 3 3, 3 2))
+    2         2         2  POLYGON ((3 4, 4 4, 4 3, 3 3, 3 4))
 
     >>> geopandas.overlay(df1, df2, how='symmetric_difference')
-        df1_data  df2_data                                           geometry
-    0       1.0       NaN      POLYGON ((2 0, 0 0, 0 2, 1 2, 1 1, 2 1, 2 0))
-    1       2.0       NaN  MULTIPOLYGON (((3 4, 3 3, 2 3, 2 4, 3 4)), ((4...
-    2       NaN       1.0  MULTIPOLYGON (((2 3, 2 2, 1 2, 1 3, 2 3)), ((3...
-    3       NaN       2.0      POLYGON ((3 5, 5 5, 5 3, 4 3, 4 4, 3 4, 3 5))
+       df1_data  df2_data                                           geometry
+    0       1.0       NaN      POLYGON ((2 1, 2 0, 0 0, 0 2, 1 2, 1 1, 2 1))
+    1       2.0       NaN  MULTIPOLYGON (((2 3, 2 4, 3 4, 3 3, 2 3)), ((4...
+    2       NaN       1.0  MULTIPOLYGON (((1 2, 1 3, 2 3, 2 2, 1 2)), ((3...
+    3       NaN       2.0      POLYGON ((3 4, 3 5, 5 5, 5 3, 4 3, 4 4, 3 4))
 
     >>> geopandas.overlay(df1, df2, how='difference')
                                                 geometry  df1_data
-    0      POLYGON ((2 0, 0 0, 0 2, 1 2, 1 1, 2 1, 2 0))         1
-    1  MULTIPOLYGON (((3 4, 3 3, 2 3, 2 4, 3 4)), ((4...         2
+    0      POLYGON ((2 1, 2 0, 0 0, 0 2, 1 2, 1 1, 2 1))         1
+    1  MULTIPOLYGON (((2 3, 2 4, 3 4, 3 3, 2 3)), ((4...         2
 
     >>> geopandas.overlay(df1, df2, how='identity')
        df1_data  df2_data                                           geometry
-    0         1       1.0                POLYGON ((2 2, 2 1, 1 1, 1 2, 2 2))
-    1         2       1.0                POLYGON ((2 2, 2 3, 3 3, 3 2, 2 2))
-    2         2       2.0                POLYGON ((4 4, 4 3, 3 3, 3 4, 4 4))
-    3         1       NaN      POLYGON ((2 0, 0 0, 0 2, 1 2, 1 1, 2 1, 2 0))
-    4         2       NaN  MULTIPOLYGON (((3 4, 3 3, 2 3, 2 4, 3 4)), ((4...
+    0         1       1.0                POLYGON ((1 2, 2 2, 2 1, 1 1, 1 2))
+    1         2       1.0                POLYGON ((3 2, 2 2, 2 3, 3 3, 3 2))
+    2         2       2.0                POLYGON ((3 4, 4 4, 4 3, 3 3, 3 4))
+    3         1       NaN      POLYGON ((2 1, 2 0, 0 0, 0 2, 1 2, 1 1, 2 1))
+    4         2       NaN  MULTIPOLYGON (((2 3, 2 4, 3 4, 3 3, 2 3)), ((4...
 
     See Also
     --------
