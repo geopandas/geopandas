@@ -24,6 +24,7 @@ else:
 GEOS_GE_390 = shapely.geos_version >= (3, 9, 0)
 GEOS_GE_310 = shapely.geos_version >= (3, 10, 0)
 GEOS_GE_312 = shapely.geos_version >= (3, 12, 0)
+GEOS_GE_315 = shapely.geos_version >= (3, 15, 0)
 
 
 def import_optional_dependency(name: str, extra: str = ""):

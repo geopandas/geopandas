@@ -21,7 +21,7 @@ from shapely.geometry.collection import GeometryCollection
 from shapely.ops import unary_union
 
 from geopandas import GeoDataFrame, GeoSeries
-from geopandas._compat import GEOS_GE_312, HAS_PYPROJ
+from geopandas._compat import GEOS_GE_312, GEOS_GE_315, HAS_PYPROJ
 from geopandas._geodesic import geodesic_area, geodesic_length
 from geopandas.base import GeoPandasBase
 
@@ -1277,6 +1277,9 @@ class TestGeomMethods:
     def test_make_valid_method(self, method, keep_collapsed, expected):
         polygon = Polygon([(0, 0), (1, 1), (1, 2), (1, 1), (0, 0)])
         series = GeoSeries([polygon])
+        if GEOS_GE_315:
+            # recent GEOS now returns a merged LineString instead of MultiLineString
+            expected = shapely.union_all([expected])
         expected = GeoSeries([expected])
         assert not series.is_valid.all()
         result = series.make_valid(method=method, keep_collapsed=keep_collapsed)
@@ -2718,7 +2721,9 @@ class TestGeomMethods:
             crs=4326,
             name="polygons",
         )
-        assert_geoseries_equal(noded, s2.build_area(node=True), check_less_precise=True)
+        assert_geoseries_equal(
+            noded, s2.build_area(node=True), check_less_precise=True, normalize=True
+        )
 
         non_noded = GeoSeries.from_wkt(
             [
@@ -2731,7 +2736,10 @@ class TestGeomMethods:
             name="polygons",
         )
         assert_geoseries_equal(
-            non_noded, s2.build_area(node=False), check_less_precise=True
+            non_noded,
+            s2.build_area(node=False),
+            check_less_precise=True,
+            normalize=True,
         )
 
     @pytest.mark.skipif(
