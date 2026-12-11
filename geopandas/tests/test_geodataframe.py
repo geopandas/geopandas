@@ -322,18 +322,13 @@ class TestDataFrame:
         # Set the Series to be Point(i,i) where i is the index
         self.df.index = range(len(self.df) - 1, -1, -1)
 
-        d = {}
-        for i in range(len(self.df)):
-            d[i] = Point(i, i)
-        g = GeoSeries(d)
+        g = GeoSeries({i: Point(i, i) for i in range(len(self.df))})
         # At this point, the DataFrame index is [4,3,2,1,0] and the
         # GeoSeries index is [0,1,2,3,4]. Make sure set_geometry aligns
         # them to match indexes
         df = self.df.set_geometry(g)
-
-        for i, r in df.iterrows():
-            assert i == r["geometry"].x
-            assert i == r["geometry"].y
+        assert df.index.tolist() == [4, 3, 2, 1, 0]
+        assert df.geometry.x.tolist() == [4, 3, 2, 1, 0]
 
     def test_set_geometry_empty(self):
         df = pd.DataFrame(columns=["a", "geometry"], index=pd.DatetimeIndex([]))
@@ -812,6 +807,28 @@ class TestDataFrame:
         assert gdf.shape == (2, 1)
         assert "properties" not in gdf.columns
 
+    def test_from_features_empty(self):
+        # GH3777: an empty feature list should still produce a "geometry" column,
+        expected_crs = GeoDataFrame(geometry=[], crs="EPSG:4326").crs
+
+        gdf = GeoDataFrame.from_features([], crs="EPSG:4326")
+        assert isinstance(gdf, GeoDataFrame)
+        assert len(gdf) == 0
+        assert list(gdf.columns) == ["geometry"]
+        assert gdf.crs == expected_crs
+
+        # without a CRS, an empty feature list still yields a "geometry" column
+        gdf_no_crs = GeoDataFrame.from_features([])
+        assert list(gdf_no_crs.columns) == ["geometry"]
+        assert gdf_no_crs.crs is None
+
+        # an empty FeatureCollection behaves the same as an empty list
+        gdf_fc = GeoDataFrame.from_features(
+            {"type": "FeatureCollection", "features": []}, crs="EPSG:4326"
+        )
+        assert list(gdf_fc.columns) == ["geometry"]
+        assert gdf_fc.crs == expected_crs
+
     def test_from_features_geom_interface_feature(self):
         class Placemark:
             def __init__(self, geom, val):
@@ -1046,7 +1063,8 @@ class TestDataFrame:
         gdf = GeoDataFrame({"geom_col0": gs0, "geom_col1": gs1})
 
         expected_df = pd.DataFrame({"geom_col0": wkbs0, "geom_col1": wkbs1})
-        assert_frame_equal(expected_df, gdf.to_wkb())
+        # set fixed byte-order (the expected WKB blobs are in little-endian)
+        assert_frame_equal(expected_df, gdf.to_wkb(byte_order=1))
 
     def test_to_wkt(self):
         wkts0 = ["POINT (0 0)", "POINT (1 1)"]
@@ -1468,7 +1486,8 @@ class TestConstructor:
         # GH1763 https://github.com/geopandas/geopandas/issues/1763
         crs = "EPSG:4326"
         df = pd.DataFrame(
-            [[1, 0], [0, 1]], columns=[["location", "location"], ["x", "y"]]
+            [[1, 0], [0, 1]],
+            columns=pd.MultiIndex.from_arrays([["location", "location"], ["x", "y"]]),
         )
         x_col = df["location", "x"]
         y_col = df["location", "y"]
@@ -1487,11 +1506,13 @@ class TestConstructor:
         crs = "EPSG:4326"
         df = pd.DataFrame(
             [[1, 0], [0, 1]],
-            columns=[
-                ["foo", "foo"],
-                ["location", "location"],
-                ["x", "y"],
-            ],
+            columns=pd.MultiIndex.from_arrays(
+                [
+                    ["foo", "foo"],
+                    ["location", "location"],
+                    ["x", "y"],
+                ]
+            ),
         )
 
         x_col = df["foo", "location", "x"]
@@ -1509,16 +1530,18 @@ class TestConstructor:
         crs = "EPSG:4326"
         df = pd.DataFrame(
             [[1, 0], [0, 1]],
-            columns=[
-                ["foo", "foo"],
-                ["location", "location"],
-                ["x", "y"],
-            ],
+            columns=pd.MultiIndex.from_arrays(
+                [
+                    ["foo", "foo"],
+                    ["location", "location"],
+                    ["x", "y"],
+                ]
+            ),
         )
 
         x_col = df["foo", "location", "x"]
         y_col = df["foo", "location", "y"]
-        df["geometry"] = GeoSeries.from_xy(x_col, y_col)
+        df[("geometry", "", "")] = GeoSeries.from_xy(x_col, y_col)
         df2 = df.copy()
         gdf = df.set_geometry("geometry", crs=crs)
         if compat.HAS_PYPROJ:
@@ -1644,7 +1667,10 @@ def test_geodataframe_crs_colname():
     assert getattr(gdf, "crs") is None
 
     # test multiindex handling
-    df = pd.DataFrame([[1, 0], [0, 1]], columns=[["crs", "crs"], ["x", "y"]])
+    df = pd.DataFrame(
+        [[1, 0], [0, 1]],
+        columns=pd.MultiIndex.from_arrays([["crs", "crs"], ["x", "y"]]),
+    )
     x_col = df["crs", "x"]
     y_col = df["crs", "y"]
 

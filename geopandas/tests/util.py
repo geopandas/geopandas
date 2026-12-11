@@ -1,7 +1,9 @@
+import contextlib
 import os.path
 
 from pandas import Series
 
+import geopandas
 from geopandas import GeoDataFrame
 
 from geopandas.testing import (  # noqa: F401
@@ -145,3 +147,16 @@ def create_postgis(con, df, srid=None, geom_col="geom"):
     finally:
         cursor.close()
         con.commit()
+
+
+@contextlib.contextmanager
+def with_option(option_name, value):
+    """
+    Context manager to temporarily set a geopandas option.
+    """
+    old_value = getattr(geopandas.options, option_name)
+    try:
+        setattr(geopandas.options, option_name, value)
+        yield
+    finally:
+        setattr(geopandas.options, option_name, old_value)

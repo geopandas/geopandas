@@ -23,6 +23,7 @@ import shapely.ops
 import shapely.wkt
 from shapely.geometry.base import BaseGeometry
 
+from . import _geodesic
 from ._compat import (
     GEOS_GE_312,
     HAS_PYPROJ,
@@ -139,7 +140,7 @@ def _crs_mismatch_warn(
     )
 
 
-def isna(value: None | float | pd.NA) -> bool:
+def isna(value: float | pd.NA | None) -> bool:
     """
     Check if scalar value is NA-like (None, np.nan or pd.NA).
 
@@ -434,17 +435,27 @@ class GeometryArray(ExtensionArray):
                 )
             self._crs = None
 
-    def check_geographic_crs(self, stacklevel: int) -> None:
+    def check_geographic_crs(
+        self, stacklevel: int, geodesic_supported: bool = False
+    ) -> None:
         """Check CRS and warn if the planar operation is done in a geographic CRS."""
         if self.crs and self.crs.is_geographic:
-            warnings.warn(
+            msg = (
                 "Geometry is in a geographic CRS. Results from "
                 f"'{inspect.stack()[1].function}' are likely incorrect. "
                 "Use 'GeoSeries.to_crs()' to re-project geometries to a "
-                "projected CRS before this operation.\n",
-                UserWarning,
-                stacklevel=stacklevel,
+                "projected CRS before this operation.\n"
             )
+
+            if geodesic_supported:
+                msg += (
+                    "Alternatively, you can enable geodesic calculations by setting "
+                    "`geopandas.options.geodesic_calculation = True`. "
+                    "In GeoPandas 2.0, geodesic calculations will be enabled "
+                    "by default for this operation.\n"
+                )
+
+            warnings.warn(msg, UserWarning, stacklevel=stacklevel)
 
     @property
     def dtype(self) -> GeometryDtype:
@@ -605,22 +616,54 @@ class GeometryArray(ExtensionArray):
     def area(self):
         """Return the area of the geometries in this array.
 
-        Raises a UserWarning if the CRS is geographic, as the area
-        calculation is not accurate in that case.
-
-        Note that the area is calculated in the units of the CRS.
+        The area is calculated in the units of the CRS. If the CRS is
+        geographic, a UserWarning is raised as the planar area is not accurate
+        in that case, unless ``geopandas.options.geodesic_calculation`` is
+        enabled, in which case the geodesic area on the ellipsoid of the CRS is
+        returned (in square meters).
 
         Returns
         -------
         np.ndarray of float
             Area of the geometries.
         """
-        self.check_geographic_crs(stacklevel=5)
+        import geopandas
+
+        if (
+            geopandas.options.geodesic_calculation
+            and self.crs
+            and self.crs.is_geographic
+        ):
+            return _geodesic.geodesic_area(self)
+
+        self.check_geographic_crs(stacklevel=5, geodesic_supported=True)
         return shapely.area(self._data)
 
     @property
     def length(self):
-        self.check_geographic_crs(stacklevel=5)
+        """Return the length of the geometries in this array.
+
+        The length is calculated in the units of the CRS. If the CRS is
+        geographic, a UserWarning is raised as the planar length is not accurate
+        in that case, unless ``geopandas.options.geodesic_calculation`` is
+        enabled, in which case the geodesic length on the ellipsoid of the CRS
+        is returned (in meters).
+
+        Returns
+        -------
+        np.ndarray of float
+            Length of the geometries.
+        """
+        import geopandas
+
+        if (
+            geopandas.options.geodesic_calculation
+            and self.crs
+            and self.crs.is_geographic
+        ):
+            return _geodesic.geodesic_length(self)
+
+        self.check_geographic_crs(stacklevel=5, geodesic_supported=True)
         return shapely.length(self._data)
 
     def count_coordinates(self):
@@ -1445,6 +1488,13 @@ class GeometryArray(ExtensionArray):
         if method is not None:
             raise NotImplementedError("fillna with a method is not yet supported")
 
+        if isinstance(value, dict):
+            # to match upstream pandas specifically raising for dict
+            raise TypeError(
+                "ExtensionArray.fillna does not support filling with a dict. "
+                "Use Series.fillna instead."
+            )
+
         mask = self.isna()
         if copy:
             new_values = self.copy()
@@ -1541,7 +1591,9 @@ class GeometryArray(ExtensionArray):
         values = self.to_wkb()
         from pandas import Index, Series
 
-        result = Series(values).value_counts(dropna=dropna)
+        # set sort=False to preserve the order of first appearance, pandas will
+        # further sort if necessary (depending on sort keyword in Series.value_counts)
+        result = Series(values).value_counts(dropna=dropna, sort=False)
         # value_counts converts None to nan, need to convert back for from_wkb to work
         # note result.index already has object dtype, not geometry
         # Can't use fillna(None) or Index.putmask, as this gets converted back to nan
@@ -1859,15 +1911,36 @@ class GeometryArray(ExtensionArray):
         data = np.concatenate([ga._data for ga in to_concat])
         return GeometryArray(data, crs=_get_common_crs(to_concat))
 
-    def _reduce(self, name: str, skipna: bool = True, keepdims: bool = False, **kwargs):
-        # including the base class version here (that raises by default)
-        # because this was not yet defined in pandas 0.23
-        if name in ("any", "all"):
-            return getattr(self._data, name)(keepdims=keepdims)
-        raise TypeError(
-            f"'{type(self).__name__}' with dtype {self.dtype} "
-            f"does not support reduction '{name}'"
-        )
+    def _reduce(
+        self, name: str, *, skipna: bool = True, keepdims: bool = False, **kwargs
+    ):
+        # ensure the base class version does not call our non-reduction skew method
+        if name == "skew":
+            raise TypeError(
+                f"'{type(self).__name__}' with dtype {self.dtype} "
+                f"does not support operation '{name}'"
+            )
+        return super()._reduce(name, skipna=skipna, keepdims=keepdims, **kwargs)
+
+    def all(self, *, skipna: bool = True) -> bool:
+        """Return whether all elements are truthy.
+
+        Returns
+        -------
+        bool
+        """
+        # TODO add handling for skipna
+        return self._data.all()
+
+    def any(self, *, skipna: bool = True) -> bool:
+        """Return whether any element is truthy.
+
+        Returns
+        -------
+        bool
+        """
+        # TODO add handling for skipna
+        return self._data.any()
 
     def __array__(self, dtype=None, copy=None) -> np.ndarray:
         """Return the data as a numpy array.

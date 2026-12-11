@@ -614,11 +614,15 @@ def test_read_file(engine, nybb_filename):
     "url",
     [
         # geojson url
-        "https://raw.githubusercontent.com/geopandas/geopandas/"
-        "main/geopandas/tests/data/null_geom.geojson",
+        (
+            "https://raw.githubusercontent.com/geopandas/geopandas/"
+            "main/geopandas/tests/data/null_geom.geojson"
+        ),
         # url to zip file
-        "https://raw.githubusercontent.com/geopandas/geopandas/"
-        "main/geopandas/tests/data/nybb_16a.zip",
+        (
+            "https://raw.githubusercontent.com/geopandas/geopandas/"
+            "main/geopandas/tests/data/nybb_16a.zip"
+        ),
         # url to web service
         "https://demo.pygeoapi.io/stable/collections/obs/items",
     ],
@@ -670,7 +674,7 @@ def test_read_file_geojson_string_path(engine):
 
 
 def test_read_file_textio(file_path, engine):
-    with open(file_path) as file_text_stream:
+    with open(file_path, encoding="utf-8") as file_text_stream:
         file_stringio = io.StringIO(file_text_stream.read())
         file_text_stream.seek(0)
         gdf_text_stream = read_file(file_text_stream, engine=engine)
@@ -1419,7 +1423,7 @@ def test_write_index_to_file(tmpdir, df_points, driver, ext, engine):
     # named MultiIndex
     df_p = df_points.copy()
     df_p["value3"] = df_p["value2"] - df_p["value1"]
-    df_p.set_index(["value1", "value2"], inplace=True)
+    df_p = df_p.set_index(["value1", "value2"])
     df = GeoDataFrame(df_p, geometry=df_p.geometry)
     do_checks(df, index_is_used=True)
 
@@ -1517,6 +1521,22 @@ def test_to_file_metadata_pyogrio(tmp_path, df_points):
     info = pyogrio.read_info(tmp_file)
     layer_metadata = info["layer_metadata"]
     assert layer_metadata == metadata
+
+
+@pytest.mark.skipif(pyogrio is False, reason="Pyogrio not available")
+def test_read_file_info(tmp_path, df_points):
+    metadata = {"title": "test"}
+    tmp_file = tmp_path / "test.gpkg"
+
+    df_points.to_file(tmp_file, driver="GPKG", engine="pyogrio", metadata=metadata)
+
+    # Check that metadata is written and read correctly
+    layer_info = geopandas.read_file_info(tmp_file)
+    assert layer_info["layer_metadata"] == metadata
+    # basic check other properties are available as expected
+    assert layer_info["driver"] == "GPKG"
+    assert layer_info["crs"] == df_points.crs
+    assert layer_info["features"] == len(df_points)
 
 
 @pytest.mark.parametrize(
