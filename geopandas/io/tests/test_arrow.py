@@ -1,11 +1,17 @@
+import contextlib
 import json
 import os
 import pathlib
+import re
+import sys
+from io import BytesIO
 from itertools import product
 from packaging.version import Version
+from unittest.mock import patch
 
 import numpy as np
-from pandas import DataFrame
+import pandas as pd
+from pandas import ArrowDtype, DataFrame, Index, Series
 from pandas import read_parquet as pd_read_parquet
 
 import shapely
@@ -85,6 +91,15 @@ def test_create_metadata(naturalearth_lowres):
     # check that providing no geometry encoding defaults to WKB
     metadata = _create_metadata(df)
     assert metadata["columns"]["geometry"]["encoding"] == "WKB"
+
+    # specifying write_covering_bbox sets default schema to 1.1.0
+    metadata = _create_metadata(df, write_covering_bbox=True)
+    assert metadata["version"] == "1.1.0"
+
+    with pytest.raises(
+        ValueError, match="Writing a bounding box column is only supported since"
+    ):
+        _create_metadata(df, write_covering_bbox=True, schema_version="1.0.0")
 
 
 def test_create_metadata_with_z_geometries():
@@ -173,7 +188,9 @@ def test_write_metadata_invalid_spec_version(tmp_path):
 
     with pytest.raises(
         ValueError,
-        match="'geoarrow' encoding is only supported with schema version >= 1.1.0",
+        match=re.escape(
+            "'geoarrow' encoding is only supported with schema version >= 1.1.0"
+        ),
     ):
         gdf.to_parquet(tmp_path, schema_version="1.0.0", geometry_encoding="geoarrow")
 
@@ -327,7 +344,7 @@ def test_to_parquet_fails_on_invalid_engine(tmpdir):
         ValueError,
         match=(
             "GeoPandas only supports using pyarrow as the engine for "
-            "to_parquet: 'fastparquet' passed instead."
+            "to_parquet: 'fastparquet' passed instead"
         ),
     ):
         df.to_parquet(tmpdir / "test.parquet", engine="fastparquet")
@@ -378,13 +395,17 @@ def test_pandas_parquet_roundtrip2(test_dataset, tmpdir, request):
     assert_frame_equal(df, pq_df)
 
 
+@pytest.mark.parametrize("schema_version", [None, "1.0.0", "1.1.0", "2.0.0"])
 @pytest.mark.parametrize(
     "test_dataset", ["naturalearth_lowres", "naturalearth_cities", "nybb_filename"]
 )
-def test_roundtrip(tmpdir, file_format, test_dataset, request):
+def test_roundtrip(tmpdir, file_format, test_dataset, schema_version, request):
     """Writing to parquet should not raise errors, and should not alter original
     GeoDataFrame
     """
+    if schema_version == "2.0.0" and Version(pyarrow.__version__) < Version("21.0.0"):
+        pytest.skip("Writing GeoParquet 2.0 files requires pyarrow>=21.0")
+
     path = request.getfixturevalue(test_dataset)
     reader, writer = file_format
 
@@ -393,7 +414,7 @@ def test_roundtrip(tmpdir, file_format, test_dataset, request):
 
     filename = os.path.join(str(tmpdir), "test.pq")
 
-    writer(df, filename)
+    writer(df, filename, schema_version=schema_version)
 
     assert os.path.exists(filename)
 
@@ -402,6 +423,32 @@ def test_roundtrip(tmpdir, file_format, test_dataset, request):
 
     # make sure that we can roundtrip the data frame
     pq_df = reader(filename)
+
+    assert isinstance(pq_df, GeoDataFrame)
+    assert_geodataframe_equal(df, pq_df)
+
+
+@pytest.mark.parametrize(
+    "test_dataset", ["naturalearth_lowres", "naturalearth_cities", "nybb_filename"]
+)
+def test_roundtrip_bytesio(file_format, test_dataset, request):
+    """Should be able to roundtrip in BytesIO."""
+    path = request.getfixturevalue(test_dataset)
+    reader, writer = file_format
+
+    df = read_file(path)
+    orig = df.copy()
+
+    buf = BytesIO()
+
+    writer(df, buf)
+    buf.seek(0)
+
+    # make sure that the original data frame is unaltered
+    assert_geodataframe_equal(df, orig)
+
+    # make sure that we can roundtrip the data frame
+    pq_df = reader(BytesIO(buf.getvalue()))
 
     assert isinstance(pq_df, GeoDataFrame)
     assert_geodataframe_equal(df, pq_df)
@@ -428,7 +475,7 @@ def test_index(tmpdir, file_format, naturalearth_lowres):
 
 def test_column_order(tmpdir, file_format, naturalearth_lowres):
     """The order of columns should be preserved in the output."""
-    reader, writer = file_format
+    reader, _writer = file_format
 
     df = read_file(naturalearth_lowres)
     df = df.set_index("iso_a3")
@@ -533,7 +580,7 @@ def test_parquet_missing_metadata(tmpdir, naturalearth_lowres):
 
     # missing metadata will raise ValueError
     with pytest.raises(
-        ValueError, match="Missing geo metadata in Parquet/Feather file."
+        ValueError, match="Missing geo metadata in Parquet/Feather file"
     ):
         read_parquet(filename)
 
@@ -553,7 +600,7 @@ def test_parquet_missing_metadata2(tmpdir):
 
     # missing metadata will raise ValueError
     with pytest.raises(
-        ValueError, match="Missing geo metadata in Parquet/Feather file."
+        ValueError, match="Missing geo metadata in Parquet/Feather file"
     ):
         read_parquet(filename)
 
@@ -762,6 +809,73 @@ def test_write_empty_bbox(tmpdir, geometry):
     assert "bbox" not in metadata["columns"]["geometry"]
 
 
+@pytest.mark.skipif(
+    Version(pyarrow.__version__) < Version("19.0.0"),
+    reason="This version of pyarrow does not support reading complex types",
+)
+@pytest.mark.parametrize("format", ["feather", "parquet"])
+def test_write_read_to_pandas_kwargs(tmpdir, format):
+    filename = os.path.join(str(tmpdir), f"test.{format}")
+
+    # Use arrow types to ensure that we can assert the roundtrip was successful
+    int_type = ArrowDtype(pyarrow.int64())
+    str_type = ArrowDtype(pyarrow.string())
+    complex_type = ArrowDtype(pyarrow.struct([pyarrow.field("foo", pyarrow.string())]))
+    index = Index([0], dtype=ArrowDtype(pyarrow.int64()))
+
+    gdf = geopandas.GeoDataFrame(
+        {
+            "geometry": [box(0, 0, 10, 10)],
+            "i": Series([1], index=index, dtype=int_type),
+            "s": Series(["a"], index=index, dtype=str_type),
+            "c": Series([{"foo": "bar"}], index=index, dtype=complex_type),
+        },
+        index=index,
+    )
+
+    if format == "feather":
+        gdf.to_feather(filename)
+        read_func = read_feather
+    else:
+        gdf.to_parquet(filename)
+        read_func = read_parquet
+
+    # simulate the `dtype_backend="pyarrow"` option in `pandas.read_parquet`
+    gdf_roundtrip = read_func(filename, to_pandas_kwargs={"types_mapper": ArrowDtype})
+    assert isinstance(gdf_roundtrip, geopandas.GeoDataFrame)
+    assert gdf_roundtrip.dtypes["i"] == int_type
+    assert gdf_roundtrip.dtypes["s"] == str_type
+    assert gdf_roundtrip.dtypes["c"] == complex_type
+    assert_geodataframe_equal(gdf_roundtrip, gdf, check_dtype=True)
+
+
+@pytest.mark.parametrize("format", ["feather", "parquet"])
+def test_read_complex_type_with_numpy_backend_xfail(tmpdir, format):
+    filename = os.path.join(str(tmpdir), f"test.{format}")
+    complex_type = ArrowDtype(pyarrow.struct([pyarrow.field("foo", pyarrow.string())]))
+    index = Index([0], dtype=ArrowDtype(pyarrow.int64()))
+    gdf = geopandas.GeoDataFrame(
+        {
+            "geometry": [box(0, 0, 10, 10)],
+            "c": Series([{"foo": "bar"}], index=index, dtype=complex_type),
+        },
+        index=index,
+    )
+    if format == "feather":
+        gdf.to_feather(filename)
+        read_func = read_feather
+    else:
+        gdf.to_parquet(filename)
+        read_func = read_parquet
+    # Note: due to bugs in pyarrow, we can't read complex types without using
+    # the types mapper. This is a long standing pandas issue as noted here:
+    # - https://github.com/pandas-dev/pandas/issues/53011
+    # - https://github.com/apache/arrow/issues/39914
+    match = re.escape("data type 'struct<foo: string>[pyarrow]' not understood")
+    with pytest.raises(TypeError, match=match):
+        read_func(filename)
+
+
 @pytest.mark.parametrize("format", ["feather", "parquet"])
 def test_write_read_default_crs(tmpdir, format):
     pyproj = pytest.importorskip("pyproj")
@@ -815,13 +929,16 @@ def test_write_iso_wkb_old_geos(tmpdir):
 
 @pytest.mark.parametrize(
     "format,schema_version",
-    product(["feather", "parquet"], [None] + SUPPORTED_VERSIONS),
+    list(product(["feather", "parquet"], [None] + SUPPORTED_VERSIONS)),
 )
 def test_write_spec_version(tmpdir, format, schema_version):
     if format == "feather":
         from pyarrow.feather import read_table
     else:
         from pyarrow.parquet import read_table
+
+    if schema_version == "2.0.0" and Version(pyarrow.__version__) < Version("21.0.0"):
+        pytest.skip("Writing GeoParquet 2.0 files requires pyarrow>=21.0")
 
     filename = os.path.join(str(tmpdir), f"test.{format}")
     gdf = geopandas.GeoDataFrame(geometry=[box(0, 0, 10, 10)], crs="EPSG:4326")
@@ -966,22 +1083,145 @@ def test_parquet_read_partitioned_dataset_fsspec(tmpdir, naturalearth_lowres):
     assert_geodataframe_equal(result, df)
 
 
+def test_parquet_read_partitioned_dataset_partitioning_none(
+    tmpdir, naturalearth_lowres
+):
+    # https://github.com/geopandas/geopandas/issues/3459
+    # passing partitioning=None should omit the hive partition columns, also
+    # when geopandas auto-detects the columns to read (triggered here by the
+    # presence of a bbox covering column)
+    df = read_file(naturalearth_lowres)
+
+    # manually create hive-partitioned dataset with a bbox covering column
+    basedir = tmpdir / "partitioned_dataset"
+    basedir.mkdir()
+    (basedir / "key=1").mkdir()
+    (basedir / "key=2").mkdir()
+    df[:100].to_parquet(basedir / "key=1" / "data.parquet", write_covering_bbox=True)
+    df[100:].to_parquet(basedir / "key=2" / "data.parquet", write_covering_bbox=True)
+
+    result = read_parquet(basedir, partitioning=None)
+    assert "key" not in result.columns
+    assert len(result) == len(df)
+
+
+@pytest.fixture
+def pyarrow_dataset_unavailable():
+    import pyarrow.dataset as ds
+
+    sys.modules["pyarrow.dataset"] = None
+    yield
+    sys.modules["pyarrow.dataset"] = ds
+
+
+def test_parquet_dataset_availability(
+    tmp_path, naturalearth_lowres, pyarrow_dataset_unavailable
+):
+    # basic roundtrip test (subset of test_roundtrip) to ensure basic files
+    # can be read if pyarrow.dataset is not available
+    df = read_file(naturalearth_lowres)
+    orig = df.copy()
+
+    filename = str(tmp_path / "test.parquet")
+
+    # Write to single file
+    df.to_parquet(filename)
+    assert os.path.exists(filename)
+    assert_geodataframe_equal(df, orig)
+
+    # Read from single file
+    pq_df = geopandas.read_parquet(filename)
+    assert_geodataframe_equal(pq_df, df)
+
+    pq_df = geopandas.read_parquet(filename, columns=["name", "geometry"])
+    assert_geodataframe_equal(pq_df, df[["name", "geometry"]])
+
+    # and with file-like object
+    buf = BytesIO()
+    df.to_parquet(buf)
+    buf.seek(0)
+    assert_geodataframe_equal(df, orig)
+
+    pq_df = geopandas.read_parquet(BytesIO(buf.getvalue()))
+    assert_geodataframe_equal(pq_df, df)
+
+
+def test_parquet_dataset_availability_partitioned(
+    tmpdir, naturalearth_lowres, pyarrow_dataset_unavailable
+):
+    # reading a directory is not supported in this case
+
+    # manually create partitioned dataset
+    df = read_file(naturalearth_lowres)
+    basedir = tmpdir / "partitioned_dataset"
+    basedir.mkdir()
+    df[:100].to_parquet(basedir / "data1.parquet")
+    df[100:].to_parquet(basedir / "data2.parquet")
+
+    with pytest.raises(Exception, match=r"is a directory|Failed to open local file"):
+        geopandas.read_parquet(str(basedir))
+
+
+def test_parquet_dataset_availability_filters(
+    tmpdir, naturalearth_lowres, pyarrow_dataset_unavailable
+):
+    # reading with filters is not supported in this case
+    df = read_file(naturalearth_lowres)
+    filename = os.path.join(str(tmpdir), "test.pq")
+    df.to_parquet(filename, write_covering_bbox=True)
+
+    with pytest.raises(ValueError, match="not supported"):
+        geopandas.read_parquet(filename, bbox=(0, 0, 1, 1))
+
+    with pytest.raises(ValueError, match="not supported"):
+        geopandas.read_parquet(filename, filters=[("gdp_md_est", ">", 20000)])
+
+
+@pytest.mark.parametrize(
+    "index",
+    [
+        pd.Index(["a", "b", "c"], name="named_index"),
+        pd.RangeIndex(1, 4, name="named_index"),
+    ],
+)
+def test_read_parquet_pandas_metadata(tmp_path, index):
+    gdf = GeoDataFrame(
+        {
+            "col1": pd.array([1, 2, 3], dtype="Int64"),
+            "col2": pd.period_range("2012-01-01", periods=3, freq="D"),
+        },
+        index=index,
+        geometry=geopandas.points_from_xy([1, 2, 3], [1, 2, 3]),
+        crs="EPSG:4326",
+    )
+    gdf.to_parquet(tmp_path / "test.parquet")
+
+    result = geopandas.read_parquet(tmp_path / "test.parquet")
+    # index and dtypes should be preserved
+    assert result.index.name == "named_index"
+    assert result["col1"].dtype == "Int64"
+    assert_geodataframe_equal(result, gdf)
+
+    # also when reading a subset of columns, the index gets preserved
+    result = geopandas.read_parquet(
+        tmp_path / "test.parquet", columns=["col1", "geometry"]
+    )
+    assert result.index.name == "named_index"
+    assert result["col1"].dtype == "Int64"
+    assert_geodataframe_equal(result, gdf[["col1", "geometry"]])
+
+
 @pytest.mark.parametrize(
     "geometry_type",
     ["point", "linestring", "polygon", "multipoint", "multilinestring", "multipolygon"],
 )
 def test_read_parquet_geoarrow(geometry_type):
+    data_dir = DATA_PATH / "arrow" / "geoparquet" / "1.1.0"
     result = geopandas.read_parquet(
-        DATA_PATH
-        / "arrow"
-        / "geoparquet"
-        / f"data-{geometry_type}-encoding_native.parquet"
+        data_dir / f"data-{geometry_type}-encoding_native.parquet"
     )
     expected = geopandas.read_parquet(
-        DATA_PATH
-        / "arrow"
-        / "geoparquet"
-        / f"data-{geometry_type}-encoding_wkb.parquet"
+        data_dir / f"data-{geometry_type}-encoding_wkb.parquet"
     )
     assert_geodataframe_equal(result, expected, check_crs=True)
 
@@ -991,12 +1231,8 @@ def test_read_parquet_geoarrow(geometry_type):
     ["point", "linestring", "polygon", "multipoint", "multilinestring", "multipolygon"],
 )
 def test_geoarrow_roundtrip(tmp_path, geometry_type):
-    df = geopandas.read_parquet(
-        DATA_PATH
-        / "arrow"
-        / "geoparquet"
-        / f"data-{geometry_type}-encoding_wkb.parquet"
-    )
+    data_dir = DATA_PATH / "arrow" / "geoparquet" / "1.1.0"
+    df = geopandas.read_parquet(data_dir / f"data-{geometry_type}-encoding_wkb.parquet")
 
     df.to_parquet(tmp_path / "test.parquet", geometry_encoding="geoarrow")
     result = geopandas.read_parquet(tmp_path / "test.parquet")
@@ -1062,25 +1298,42 @@ def test_to_parquet_bbox_values(tmpdir, geometry, expected_bbox):
     assert result["bbox"][0] == expected_bbox
 
 
-def test_read_parquet_bbox_single_point(tmpdir):
+bbox_write_kwargs = pytest.mark.parametrize(
+    "write_kwargs",
+    [
+        {"write_covering_bbox": True, "schema_version": "1.1.0"},
+        pytest.param(
+            {"schema_version": "2.0.0"},
+            marks=pytest.mark.skipif(
+                Version(pyarrow.__version__) < Version("21.0.0"),
+                reason="Writing GeoParquet 2.0 files requires pyarrow>=21.0",
+            ),
+        ),
+    ],
+)
+
+
+@bbox_write_kwargs
+def test_read_parquet_bbox_single_point(tmpdir, write_kwargs):
     # confirm that on a single point, bbox will pick it up.
     df = GeoDataFrame(data=[[1, 2]], columns=["a", "b"], geometry=[Point(1, 1)])
     filename = os.path.join(str(tmpdir), "test.pq")
-    df.to_parquet(filename, write_covering_bbox=True)
+    df.to_parquet(filename, **write_kwargs)
     pq_df = read_parquet(filename, bbox=(1, 1, 1, 1))
     assert len(pq_df) == 1
     assert pq_df.geometry[0] == Point(1, 1)
 
 
+@bbox_write_kwargs
 @pytest.mark.parametrize("geometry_name", ["geometry", "custum_geom_col"])
-def test_read_parquet_bbox(tmpdir, naturalearth_lowres, geometry_name):
+def test_read_parquet_bbox(tmpdir, naturalearth_lowres, geometry_name, write_kwargs):
     # check bbox is being used to filter results.
     df = read_file(naturalearth_lowres)
     if geometry_name != "geometry":
         df = df.rename_geometry(geometry_name)
 
     filename = os.path.join(str(tmpdir), "test.pq")
-    df.to_parquet(filename, write_covering_bbox=True)
+    df.to_parquet(filename, **write_kwargs)
 
     pq_df = read_parquet(filename, bbox=(0, 0, 10, 10))
 
@@ -1097,9 +1350,12 @@ def test_read_parquet_bbox(tmpdir, naturalearth_lowres, geometry_name):
     ]
 
 
+@bbox_write_kwargs
 @pytest.mark.parametrize("geometry_name", ["geometry", "custum_geom_col"])
-def test_read_parquet_bbox_partitioned(tmpdir, naturalearth_lowres, geometry_name):
-    # check bbox is being used to filter results on partioned data.
+def test_read_parquet_bbox_partitioned(
+    tmpdir, naturalearth_lowres, geometry_name, write_kwargs
+):
+    # check bbox is being used to filter results on partitioned data.
     df = read_file(naturalearth_lowres)
     if geometry_name != "geometry":
         df = df.rename_geometry(geometry_name)
@@ -1107,8 +1363,8 @@ def test_read_parquet_bbox_partitioned(tmpdir, naturalearth_lowres, geometry_nam
     # manually create partitioned dataset
     basedir = tmpdir / "partitioned_dataset"
     basedir.mkdir()
-    df[:100].to_parquet(basedir / "data1.parquet", write_covering_bbox=True)
-    df[100:].to_parquet(basedir / "data2.parquet", write_covering_bbox=True)
+    df[:100].to_parquet(basedir / "data1.parquet", **write_kwargs)
+    df[100:].to_parquet(basedir / "data2.parquet", **write_kwargs)
 
     pq_df = read_parquet(basedir, bbox=(0, 0, 10, 10))
 
@@ -1125,6 +1381,45 @@ def test_read_parquet_bbox_partitioned(tmpdir, naturalearth_lowres, geometry_nam
     ]
 
 
+@pytest.mark.skipif(
+    Version(pyarrow.__version__) < Version("21.0.0"),
+    reason="Writing GeoParquet 2.0 files requires pyarrow>=21.0",
+)
+@pytest.mark.parametrize("geometry_name", ["geometry", "custum_geom_col"])
+def test_read_parquet_bbox_partitioned_inconsistent_schema(
+    tmpdir, naturalearth_lowres, geometry_name
+):
+    # in the case of a GeoParquet 2.0 file with statistics, filtering a
+    # partitioned dataset should work fine if the geometry column is not the
+    # same index in the schema in each of the files
+    df = read_file(naturalearth_lowres)
+    if geometry_name != "geometry":
+        df = df.rename_geometry(geometry_name)
+
+    # manually create partitioned dataset
+    basedir = tmpdir / "partitioned_dataset"
+    basedir.mkdir()
+    df[:100].to_parquet(basedir / "data1.parquet", schema_version="2.0.0")
+    df[100:][["name", geometry_name]].to_parquet(
+        basedir / "data2.parquet", schema_version="2.0.0"
+    )
+
+    pq_df = read_parquet(basedir, bbox=(0, 0, 10, 10))
+
+    assert pq_df["name"].values.tolist() == [
+        "France",
+        "Benin",
+        "Nigeria",
+        "Cameroon",
+        "Togo",
+        "Ghana",
+        "Burkina Faso",
+        "Gabon",
+        "Eq. Guinea",
+    ]
+
+
+@bbox_write_kwargs
 @pytest.mark.parametrize(
     "geometry, bbox",
     [
@@ -1138,10 +1433,12 @@ def test_read_parquet_bbox_partitioned(tmpdir, naturalearth_lowres, geometry_nam
         (Polygon([(0, 0), (4, 0), (4, 4), (0, 4)]), (1, 1, 5, 3)),
     ],
 )
-def test_read_parquet_bbox_partial_overlap_of_geometry(tmpdir, geometry, bbox):
+def test_read_parquet_bbox_partial_overlap_of_geometry(
+    tmpdir, geometry, bbox, write_kwargs
+):
     df = GeoDataFrame(data=[[1, 2]], columns=["a", "b"], geometry=[geometry])
     filename = os.path.join(str(tmpdir), "test.pq")
-    df.to_parquet(filename, write_covering_bbox=True)
+    df.to_parquet(filename, **write_kwargs)
 
     pq_df = read_parquet(filename, bbox=bbox)
     assert len(pq_df) == 1
@@ -1200,6 +1497,7 @@ def test_read_parquet_bbox_column_default_behaviour(tmpdir, naturalearth_lowres)
     assert list(result2.columns) == ["name", "geometry"]
 
 
+@bbox_write_kwargs
 @pytest.mark.parametrize(
     "filters",
     [
@@ -1207,10 +1505,12 @@ def test_read_parquet_bbox_column_default_behaviour(tmpdir, naturalearth_lowres)
         pc.field("gdp_md_est") > 20000,
     ],
 )
-def test_read_parquet_filters_and_bbox(tmpdir, naturalearth_lowres, filters):
+def test_read_parquet_filters_and_bbox(
+    tmpdir, naturalearth_lowres, filters, write_kwargs
+):
     df = read_file(naturalearth_lowres)
     filename = os.path.join(str(tmpdir), "test.pq")
-    df.to_parquet(filename, write_covering_bbox=True)
+    df.to_parquet(filename, **write_kwargs)
 
     result = read_parquet(filename, filters=filters, bbox=(0, 0, 20, 20))
     assert result["name"].values.tolist() == [
@@ -1224,6 +1524,7 @@ def test_read_parquet_filters_and_bbox(tmpdir, naturalearth_lowres, filters):
     ]
 
 
+@bbox_write_kwargs
 @pytest.mark.parametrize(
     "filters",
     [
@@ -1231,10 +1532,12 @@ def test_read_parquet_filters_and_bbox(tmpdir, naturalearth_lowres, filters):
         ((pc.field("gdp_md_est") > 15000) & (pc.field("gdp_md_est") < 16000)),
     ],
 )
-def test_read_parquet_filters_without_bbox(tmpdir, naturalearth_lowres, filters):
+def test_read_parquet_filters_without_bbox(
+    tmpdir, naturalearth_lowres, filters, write_kwargs
+):
     df = read_file(naturalearth_lowres)
     filename = os.path.join(str(tmpdir), "test.pq")
-    df.to_parquet(filename, write_covering_bbox=True)
+    df.to_parquet(filename, **write_kwargs)
 
     result = read_parquet(filename, filters=filters)
     assert result["name"].values.tolist() == ["Burkina Faso", "Mozambique", "Albania"]
@@ -1300,3 +1603,184 @@ def test_read_parquet_bbox_points(tmp_path):
     assert len(result) == 10
     result = geopandas.read_parquet(tmp_path / "test.parquet", bbox=(3, 3, 5, 5))
     assert len(result) == 3
+
+
+@pytest.mark.skipif(
+    Version(pyarrow.__version__) < Version("21.0.0"),
+    reason="Writing GeoParquet 2.0 files requires pyarrow>=21.0",
+)
+@patch("geopandas.io.arrow._bbox_intersects")
+def test_read_parquet_bbox_column_and_statistics(bbox_intersects, tmp_path):
+    # if a GeoParquet file has both a bbox column and geospatial statistics,
+    # reading the file with a bbox filter should work fine, but we prefer
+    # using the bbox column (slighty more efficient)
+    df = geopandas.GeoDataFrame(
+        {"col": range(10)}, geometry=[Point(i, i) for i in range(10)]
+    )
+    df.to_parquet(
+        tmp_path / "test.parquet", write_covering_bbox=True, schema_version="2.0.0"
+    )
+
+    result = geopandas.read_parquet(tmp_path / "test.parquet", bbox=(3, 3, 5, 5))
+    assert len(result) == 3
+
+    # filtering manually based on the statistics would use the _bbox_intersects function
+    bbox_intersects.assert_not_called()
+
+
+def test_non_geo_parquet_read_with_proper_error(tmp_path):
+    # https://github.com/geopandas/geopandas/issues/3556
+
+    gdf = GeoDataFrame(
+        {"col": [1, 2, 3]},
+        geometry=geopandas.points_from_xy([1, 2, 3], [1, 2, 3]),
+        crs="EPSG:4326",
+    )
+    del gdf["geometry"]
+    # for the purposes of testing, force a situation where gdf will be written without
+    # a geometry column (but with the other metadata)
+    gdf.__class__ = GeoDataFrame
+
+    gdf.to_parquet(tmp_path / "test_no_geometry.parquet")
+    with pytest.raises(
+        ValueError, match="No geometry columns are included in the columns read"
+    ):
+        geopandas.read_parquet(tmp_path / "test_no_geometry.parquet")
+
+
+def test_save_df_attrs_to_parquet_metadata(tmp_path):
+    gdf = geopandas.GeoDataFrame({"a": ["a"], "b": ["1"], "geometry": [None]})
+    gdf.attrs["test_key"] = "test_value"
+
+    gdf.to_parquet(tmp_path / "gdf.parquet")
+
+    gdf2 = geopandas.read_parquet(tmp_path / "gdf.parquet")
+    assert gdf2.attrs == {"test_key": "test_value"}
+
+
+def test_read_parquet_from_https():
+    _ = pytest.importorskip("fsspec")
+    _ = pytest.importorskip("requests")
+    _ = pytest.importorskip("aiohttp")
+    path = "https://github.com/opengeospatial/geoparquet/raw/refs/tags/v1.1.0/test_data/data-polygon-encoding_wkb.parquet"
+    df = geopandas.read_parquet(path)
+    assert df.shape == (4, 2)
+
+
+@contextlib.contextmanager
+def with_geoarrow_extension_types():
+    gp = pytest.importorskip("geoarrow.pyarrow")
+    gp.register_extension_types()
+    try:
+        yield
+    finally:
+        gp.unregister_extension_types()
+
+
+@pytest.mark.skipif(
+    Version(pyarrow.__version__) < Version("20.0.0"),
+    reason="Reading GeoParquet 2.0 files requires pyarrow>=20.0.0",
+)
+@pytest.mark.parametrize("extension_type_registered", [False, True])
+@pytest.mark.parametrize(
+    "geometry_type",
+    ["point", "linestring", "polygon", "multipoint", "multilinestring", "multipolygon"],
+)
+def test_read_parquet_2_0_native(geometry_type, extension_type_registered):
+    data_dir = DATA_PATH / "arrow" / "geoparquet"
+    if extension_type_registered:
+        context = with_geoarrow_extension_types
+    else:
+        context = contextlib.nullcontext
+
+    with context():
+        result = geopandas.read_parquet(
+            data_dir / "2.0.0" / f"data-{geometry_type}-encoding_wkb.parquet"
+        )
+    expected = geopandas.read_parquet(
+        data_dir / "1.1.0" / f"data-{geometry_type}-encoding_wkb.parquet"
+    )
+    assert_geodataframe_equal(result, expected, check_crs=True)
+
+
+@pytest.mark.skipif(
+    Version(pyarrow.__version__) >= Version("20.0.0"),
+    reason="Reading GeoParquet 2.0 files requires pyarrow>=20.0.0",
+)
+def test_read_parquet_2_0_error_old_pyarrow():
+    data_dir = DATA_PATH / "arrow" / "geoparquet"
+    with pytest.raises(OSError, match=r"Reading GeoParquet 2\.0 files"):
+        geopandas.read_parquet(data_dir / "2.0.0" / "data-point-encoding_wkb.parquet")
+
+
+@pytest.mark.skipif(
+    Version(pyarrow.__version__) < Version("21.0.0"),
+    reason="Writing GeoParquet 2.0 files requires pyarrow>=21.0",
+)
+@pytest.mark.parametrize("extension_type_registered", [False, True])
+def test_write_parquet_2_0(tmp_path, extension_type_registered):
+    if extension_type_registered:
+        context = with_geoarrow_extension_types
+    else:
+        context = contextlib.nullcontext
+
+    gdf = GeoDataFrame(
+        {"col": [1, 2, 3]},
+        geometry=geopandas.points_from_xy([1, 2, 3], [1, 2, 3]),
+        crs="EPSG:4326",
+    )
+    with context():
+        gdf.to_parquet(tmp_path / "test-2_0.parquet", schema_version="2.0.0")
+
+    meta = pq.read_metadata(tmp_path / "test-2_0.parquet")
+    metadata = json.loads(meta.metadata[b"geo"])
+    assert metadata["version"] == "2.0.0"
+
+    # verify the Parquet file is indeed using the Parquet logical types
+    geo_col = meta.schema.column(1)
+    assert geo_col.name == "geometry"
+    assert geo_col.physical_type == "BYTE_ARRAY"
+    assert str(geo_col.logical_type).startswith("Geometry")
+
+    # also verify the statistics were written by default
+    col_chunk = meta.row_group(0).column(1)
+    assert col_chunk.is_geo_stats_set
+    assert col_chunk.geo_statistics is not None
+
+
+@pytest.mark.skipif(
+    Version(pyarrow.__version__) >= Version("21.0.0"),
+    reason="Writing GeoParquet 2.0 files requires pyarrow>=21.0",
+)
+def test_write_parquet_2_0_old_pyarrow(tmp_path):
+    gdf = GeoDataFrame(
+        {"col": [1, 2, 3]},
+        geometry=geopandas.points_from_xy([1, 2, 3], [1, 2, 3]),
+        crs="EPSG:4326",
+    )
+    with pytest.raises(
+        ValueError,
+        match=re.escape("Writing GeoParquet 2.0 files requires pyarrow>=21.0"),
+    ):
+        gdf.to_parquet(tmp_path / "test-2_0.parquet", schema_version="2.0.0")
+
+
+@pytest.mark.filterwarnings("ignore:.*proxy.*:RuntimeWarning")
+@pytest.mark.skipif(
+    Version(pyarrow.__version__) < Version("21.0.0"),
+    reason="Writing GeoParquet 2.0 files requires pyarrow>=21.0",
+)
+def test_write_parquet_2_0_gdal_readable(tmp_path):
+    pyogrio = pytest.importorskip("pyogrio")
+    if "Parquet" not in pyogrio.list_drivers():
+        pytest.skip("Test needs pyogrio/GDAL with Parquet support")
+
+    gdf = GeoDataFrame(
+        {"col": [1, 2, 3]},
+        geometry=geopandas.points_from_xy([1, 2, 3], [1, 2, 3]),
+        crs="EPSG:4326",
+    )
+    gdf.to_parquet(tmp_path / "test-2_0.parquet", schema_version="2.0.0")
+
+    result = geopandas.read_file(tmp_path / "test-2_0.parquet")
+    assert_geodataframe_equal(result, gdf)

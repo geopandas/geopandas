@@ -13,7 +13,7 @@ from shapely import MultiPolygon, Polygon, geos_version
 from shapely.geometry.base import CAP_STYLE, JOIN_STYLE
 
 import geopandas
-from geopandas._compat import HAS_PYPROJ
+from geopandas._compat import GEOS_GE_312, HAS_PYPROJ
 from geopandas.array import (
     GeometryArray,
     _check_crs,
@@ -27,6 +27,7 @@ from geopandas.array import (
 )
 
 import pytest
+from geopandas.tests.util import with_option
 
 triangle_no_missing = [
     shapely.geometry.Polygon([(random.random(), random.random()) for i in range(3)])
@@ -288,12 +289,8 @@ def test_as_array():
         ("touches", ()),
         ("within", ()),
         ("geom_equals_exact", (0.1,)),
-        ("geom_almost_equals", (3,)),
     ],
 )
-# filters required for attr=geom_almost_equals only
-@pytest.mark.filterwarnings(r"ignore:The \'geom_almost_equals\(\)\' method is deprecat")
-@pytest.mark.filterwarnings(r"ignore:The \'almost_equals\(\)\' method is deprecated")
 def test_predicates_vector_scalar(attr, args):
     na_value = False
 
@@ -332,12 +329,8 @@ def test_predicates_vector_scalar(attr, args):
         ("touches", ()),
         ("within", ()),
         ("geom_equals_exact", (0.1,)),
-        ("geom_almost_equals", (3,)),
     ],
 )
-# filters required for attr=geom_almost_equals only
-@pytest.mark.filterwarnings(r"ignore:The \'geom_almost_equals\(\)\' method is deprecat")
-@pytest.mark.filterwarnings(r"ignore:The \'almost_equals\(\)\' method is deprecated")
 def test_predicates_vector_vector(attr, args):
     na_value = False
     empty_value = True if attr == "disjoint" else False
@@ -520,6 +513,26 @@ def test_unary_float(attr):
     np.testing.assert_allclose(result, expected)
 
 
+@pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not installed")
+@pytest.mark.parametrize("attr", ["area", "length"])
+def test_geodesic_unary_float(attr):
+    with with_option("geodesic_calculation", True):
+        for arr, geoms in ((T, triangles), (P, points)):
+            arr = arr.copy()
+            arr.crs = 4326
+            result = getattr(arr, attr)
+            assert isinstance(result, np.ndarray)
+            assert result.dtype == np.dtype("float64")
+            assert result.shape == (len(arr),)
+            missing = np.array([g is None for g in geoms])
+            np.testing.assert_array_equal(np.isnan(result), missing)
+            assert (result[~missing] >= 0).all()
+
+        result = getattr(from_shapely([], crs=4326), attr)
+        assert result.dtype == np.dtype("float64")
+        assert len(result) == 0
+
+
 def test_geom_types():
     cat = T.geom_type
     # empty polygon has GeometryCollection type
@@ -620,13 +633,13 @@ def test_binary_project(normalized):
 
 @pytest.mark.parametrize("cap_style", [CAP_STYLE.round, CAP_STYLE.square])
 @pytest.mark.parametrize("join_style", [JOIN_STYLE.round, JOIN_STYLE.bevel])
-@pytest.mark.parametrize("resolution", [16, 25])
-def test_buffer(resolution, cap_style, join_style):
+@pytest.mark.parametrize("quad_segs", [16, 25])
+def test_buffer(quad_segs, cap_style, join_style):
     na_value = None
     expected = [
         (
             p.buffer(
-                0.1, resolution=resolution, cap_style=cap_style, join_style=join_style
+                0.1, quad_segs=quad_segs, cap_style=cap_style, join_style=join_style
             )
             if p is not None
             else na_value
@@ -634,15 +647,26 @@ def test_buffer(resolution, cap_style, join_style):
         for p in points
     ]
     result = P.buffer(
-        0.1, resolution=resolution, cap_style=cap_style, join_style=join_style
+        0.1, quad_segs=quad_segs, cap_style=cap_style, join_style=join_style
     )
     assert equal_geometries(expected, result)
 
     dist = np.array([0.1] * len(P))
     result = P.buffer(
-        dist, resolution=resolution, cap_style=cap_style, join_style=join_style
+        dist, quad_segs=quad_segs, cap_style=cap_style, join_style=join_style
     )
     assert equal_geometries(expected, result)
+
+
+def test_buffer_resolution_deprecation():
+    with pytest.raises(
+        ValueError, match="`buffer` received both `quad_segs` and `resolution`"
+    ):
+        P.buffer(2, resolution=2, quad_segs=2)
+    with pytest.warns(
+        DeprecationWarning, match="The `resolution` argument to `buffer`"
+    ):
+        P.buffer(2, resolution=2)
 
 
 def test_simplify():
@@ -689,7 +713,11 @@ def test_union_all():
     u_cov = G.union_all(method="coverage")
     assert u_cov.equals(expected)
 
-    with pytest.raises(ValueError, match="Method 'invalid' not recognized."):
+    if GEOS_GE_312:
+        u_disjoint = G.union_all(method="disjoint_subset")
+        assert u_disjoint.equals(expected)
+
+    with pytest.raises(ValueError, match="Method 'invalid' not recognized"):
         G.union_all(method="invalid")
 
 

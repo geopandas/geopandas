@@ -2,13 +2,11 @@ name: test
 channels:
   - conda-forge
 dependencies:
-  - python=3.10
+  - python=3.14
   # required
-  - pandas=2.1
-  - shapely=2
-  - geos
-  - cython
-  - pyogrio>=0.7.2
+  - pandas
+  - shapely
+  - pyogrio
   - pyproj
   - packaging
   # testing
@@ -16,22 +14,29 @@ dependencies:
   - pytest-cov
   - pytest-xdist
   - fsspec
+  - requests
+  - aiohttp
   - pytz
   # optional
+  # - fiona  # no 3.14 build yet
   - matplotlib
   - mapclassify
+  - libpysal
   - folium
   - xyzservices
+  - contextily
   - scipy
   - geopy
   - pointpats
   - geodatasets
   # installed in tests.yaml, because not available on windows
   # - postgis
-  - SQLalchemy<2.1 # test oldest support sqlalchemy version
+  - sqlalchemy
+  - psycopg
   - psycopg2
   - libspatialite
   - geoalchemy2
   - pyarrow
+  - geoarrow-pyarrow
   # doctest testing
   - pytest-doctestplus

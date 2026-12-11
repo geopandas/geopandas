@@ -116,10 +116,9 @@ You may install the latest development version by cloning the
     cd geopandas
     pip install .
 
-Development dependencies can be installed using the dev optional
-dependency group::
+Development dependencies can be installed using the ``dev`` dependency group::
 
-    pip install '.[dev]'
+    pip install -e . --group dev
 
 It is also possible to install the latest development version
 directly from the GitHub repository with::
@@ -144,10 +143,10 @@ Dependencies
 Required dependencies:
 
 - `numpy`_
-- `pandas`_ (version 1.4 or later)
-- `shapely`_ (interface to `GEOS`_; version 2.0.0 or later)
-- `pyogrio`_ (interface to `GDAL`_; version 0.7.2 or later)
-- `pyproj`_ (interface to `PROJ`_; version 3.3.0 or later)
+- `pandas`_ (version 2.2 or later)
+- `shapely`_ (interface to `GEOS`_; version 2.1 or later)
+- `pyogrio`_ (interface to `GDAL`_; version 0.8 or later)
+- `pyproj`_ (interface to `PROJ`_; version 3.7.0 or later)
 - `packaging`_
 
 Further, optional dependencies are:
@@ -158,12 +157,13 @@ Further, optional dependencies are:
 - `GeoAlchemy2`_ (optional; for writing to PostGIS)
 - `geopy`_ (optional; for geocoding)
 - `pointpats`_ (optional; for advanced point sampling)
+- `scipy`_ (optional; for sparse output of spatial indexing)
 
 
 For plotting, these additional packages may be used:
 
-- `matplotlib`_ (>= 3.5.0)
-- `mapclassify`_ (>= 2.4.0)
+- `matplotlib`_ (>= 3.9.0)
+- `mapclassify`_ (>= 2.7.0)
 - `folium`_ (for interactive plotting)
 
 
@@ -213,4 +213,7 @@ For plotting, these additional packages may be used:
 
 .. _pointpats: https://pysal.org/pointpats/
 
-.. _folium: https://python-visualization.github.io/folium/stable/
+.. _folium: https://python-visualization.github.io/folium/latest/
+
+.. _scipy: https://docs.scipy.org/doc/scipy/
+

@@ -8,6 +8,8 @@ on:
   schedule:
     - cron: "0 0 * * *"
 
+permissions: {}
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -16,6 +18,8 @@ jobs:
   Test:
     name: ${{ matrix.os }}, ${{ matrix.env }}
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     defaults:
       run:
         shell: bash -l {0}
@@ -27,44 +31,58 @@ jobs:
         os: [ubuntu-latest]
         postgis: [false]
         dev: [false]
+        doctest: [false]
         env:
-          - ci/envs/310-minimal.yaml
-          - ci/envs/310-no-optional-deps.yaml
-          - ci/envs/310-pd21.yaml
-          - ci/envs/310-latest-no-pyogrio.yaml
-          - ci/envs/311-pd22.yaml
           - ci/envs/311-latest.yaml
-          - ci/envs/312-latest.yaml
-          - ci/envs/312-latest-no-pyproj.yaml
-          - ci/envs/313-latest.yaml
+          - ci/envs/311-minimal.yaml
+#          - ci/envs/311-pd23.yaml -> in postgis env below
+#          - ci/envs/312-latest.yaml -> in postgis env below
+          - ci/envs/313-latest-no-pyogrio.yaml
+          - ci/envs/313-latest-no-pyproj.yaml
+#          - ci/envs/313-latest.yaml -> in doctest env below
+          - ci/envs/313-no-optional-deps.yaml
+          - ci/envs/314-latest.yaml
+#          - ci/envs/313-dev.yaml -> in dev env below
         include:
-          - env: ci/envs/310-latest-no-pyogrio.yaml
+          # PostGIS envs
+          - env: ci/envs/311-pd23.yaml
+            postgis: true
+            os: ubuntu-latest
+          - env: ci/envs/312-latest.yaml
+            postgis: true
+            os: ubuntu-latest
+          # doctest env
+          - env: ci/envs/313-latest.yaml
+            doctest: true
+            os: ubuntu-latest
+          # MacOS & Windows envs
+          - env: ci/envs/313-latest-no-pyogrio.yaml
             os: macos-latest
-            postgis: false
-            dev: false
-          - env: ci/envs/311-latest.yaml
+          - env: ci/envs/313-latest.yaml
             os: macos-latest
-            postgis: false
-            dev: false
-          - env: ci/envs/310-latest-no-pyogrio.yaml
+          - env: ci/envs/313-latest-no-pyogrio.yaml
             os: windows-latest
-            postgis: false
-            dev: false
-          - env: ci/envs/311-latest.yaml
+          - env: ci/envs/313-latest.yaml
             os: windows-latest
-            postgis: false
-            dev: false
-          - env: ci/envs/312-dev.yaml
+
+          # Dev env
+          - env: ci/envs/313-dev.yaml
             os: ubuntu-latest
             dev: true
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Conda environment with Micromamba
-        uses: mamba-org/setup-micromamba@v2
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
         with:
           environment-file: ${{ matrix.env }}
+
+      - name: Install package
+        # install without deps to avoid installing default but optional pyproj/pyogrio
+        run: pip install -e . --no-deps
 
       - name: Check and Log Environment
         run: |
@@ -74,26 +92,27 @@ jobs:
           micromamba list
 
       - name: Test
+        env:
+          PYTHONWARNINGS: ${{ matrix.dev && 'error' || 'default' }}
         run: |
           pytest -v -r a -n auto --color=yes --cov=geopandas --cov-append --cov-report term-missing --cov-report xml geopandas/
 
       - name: Test with PostGIS
-        if: (contains(matrix.env, '311-pd22.yaml') || contains(matrix.env, '312-latest.yaml'))
-          && contains(matrix.os, 'ubuntu')
+        if: ${{ matrix.postgis }}
         env:
           PGUSER: postgres
           PGPASSWORD: postgres
           PGHOST: "127.0.0.1"
           PGPORT: 5432
         run: |
-          conda install postgis -c conda-forge
+          micromamba install postgis
           sh ci/scripts/setup_postgres.sh
           set -o pipefail
           pytest -v -r a --color=yes --cov=geopandas --cov-append --cov-report term-missing --cov-report xml geopandas/io/tests/test_sql.py | tee /dev/stderr | if grep SKIPPED >/dev/null;then echo "TESTS SKIPPED, FAILING" && exit 1;fi
 
       - name: Test docstrings
-        if: contains(matrix.env, '311-pd22.yaml') && contains(matrix.os, 'ubuntu')
+        if: ${{ matrix.doctest }}
         run: |
           pytest -v --color=yes --doctest-only geopandas --ignore=geopandas/datasets
 
-      - uses: codecov/codecov-action@v5
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

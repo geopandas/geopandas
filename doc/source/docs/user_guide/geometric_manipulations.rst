@@ -38,6 +38,14 @@ Constructive methods
   number of points in the object is less than three. For two points,
   the convex hull collapses to a `LineString`; for 1, a `Point`.
 
+.. method:: GeoSeries.constrained_delaunay_triangles
+
+  Returns a :class:`~geopandas.GeoSeries` with the constrained Delaunay triangulation
+  of polygons. A constrained Delaunay triangulation requires the edges of the input
+  polygon(s) to be in the set of resulting triangle edges. An unconstrained
+  delaunay triangulation only triangulates based on the vertices, hence triangle
+  edges could cross polygon boundaries.
+
 .. method:: GeoSeries.delaunay_triangles(tolerance, preserve_topology=True)
 
   Returns a :class:`~geopandas.GeoSeries` consisting of polygons (default) or linestrings
@@ -160,8 +168,7 @@ GeoPandas also implements alternate constructors that can read any data format r
     >>> import geodatasets
     >>> nybb_path = geodatasets.get_path('nybb')
     >>> boros = geopandas.read_file(nybb_path)
-    >>> boros.set_index('BoroCode', inplace=True)
-    >>> boros.sort_index(inplace=True)
+    >>> boros = boros.set_index('BoroCode').sort_index()
     >>> boros
                    BoroName     Shape_Leng    Shape_Area  \
     BoroCode
