@@ -853,8 +853,8 @@ class GeographyArray(BaseGeometryArray):
 
         result = take(self._data, indices, allow_fill=allow_fill, fill_value=fill_value)
         # TODO check why this is needed
-        # if allow_fill and fill_value is None:
-        #     result[~shapely.is_valid_input(result)] = None
+        if allow_fill and fill_value is None:
+            result[pd.isna(result)] = None
         return GeographyArray(result, crs=self.crs)
 
     # compat for pandas < 3.0
