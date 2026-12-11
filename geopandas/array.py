@@ -246,14 +246,6 @@ def from_wkb(
     return GeometryArray(shapely.from_wkb(data, on_invalid=on_invalid), crs=crs)
 
 
-def to_wkb(geoms: GeometryArray, hex: bool = False, **kwargs):
-    """Convert GeometryArray to a numpy object array of WKB objects."""
-    # keeping for back compat for now, but dispatching to the array method
-    if not isinstance(geoms, GeometryArray):
-        raise ValueError("'geoms' must be a GeometryArray")
-    return geoms.to_wkb(hex=hex, **kwargs)
-
-
 def from_wkt(
     data,
     crs: Any | None = None,
@@ -283,14 +275,6 @@ def from_wkt(
     if isinstance(data, ExtensionArray):
         data = data.to_numpy(na_value=None)
     return GeometryArray(shapely.from_wkt(data, on_invalid=on_invalid), crs=crs)
-
-
-def to_wkt(geoms: GeometryArray, **kwargs):
-    """Convert GeometryArray to a numpy object array of WKT objects."""
-    # keeping for back compat for now, but dispatching to the array method
-    if not isinstance(geoms, GeometryArray):
-        raise ValueError("'geoms' must be a GeometryArray")
-    return geoms.to_wkt(**kwargs)
 
 
 def points_from_xy(
