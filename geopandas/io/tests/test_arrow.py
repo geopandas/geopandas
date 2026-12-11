@@ -7,6 +7,7 @@ import sys
 from io import BytesIO
 from itertools import product
 from packaging.version import Version
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -20,7 +21,7 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 import geopandas
 from geopandas import GeoDataFrame, read_feather, read_file, read_parquet
 from geopandas._compat import HAS_PYPROJ
-from geopandas.array import to_wkb
+from geopandas.array import GeometryDtype, to_wkb
 from geopandas.io.arrow import (
     METADATA_VERSION,
     SUPPORTED_VERSIONS,
@@ -1785,3 +1786,116 @@ def test_write_parquet_2_0_gdal_readable(tmp_path):
 
     result = geopandas.read_file(tmp_path / "test-2_0.parquet")
     assert_geodataframe_equal(result, gdf)
+
+
+@pytest.fixture
+def parquet_path(tmp_path: Path) -> Path:
+    path = tmp_path / "test.parquet"
+    gdf = GeoDataFrame(
+        {
+            "int_val": [1, 2, 3],
+            "geometry": [Point(1, 1), Point(2, 2), Point(3, 3)],
+        }
+    )
+    gdf.to_parquet(path)
+    return path
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "expected_dtype"),
+    [
+        pytest.param(
+            {},
+            np.dtype("int64"),
+            id="default",
+        ),
+        pytest.param(
+            {"dtype_backend": "numpy_nullable"},
+            pd.Int64Dtype(),
+            id="numpy-nullable",
+        ),
+        pytest.param(
+            {"dtype_backend": "pyarrow"},
+            pd.ArrowDtype(pyarrow.int64()),
+            id="pyarrow",
+        ),
+        pytest.param(
+            {"to_pandas_kwargs": {"types_mapper": pd.ArrowDtype}},
+            pd.ArrowDtype(pyarrow.int64()),
+            id="explicit-arrow-mapper",
+        ),
+        pytest.param(
+            {"to_pandas_kwargs": {"types_mapper": None}},
+            np.dtype("int64"),
+            id="explicit-none-mapper",
+        ),
+        pytest.param(
+            {
+                "dtype_backend": "pyarrow",
+                "to_pandas_kwargs": {"use_threads": False},
+            },
+            pd.ArrowDtype(pyarrow.int64()),
+            id="backend-with-unrelated-pandas-option",
+        ),
+    ],
+)
+def test_read_parquet_dtype_backend(parquet_path, kwargs, expected_dtype):
+    result = read_parquet(parquet_path, **kwargs)
+    assert result["int_val"].dtype == expected_dtype
+    assert isinstance(result["geometry"].dtype, GeometryDtype)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "error"),
+    [
+        pytest.param(
+            {"dtype_backend": None},
+            ValueError,
+            id="explicit-none-backend",
+        ),
+        pytest.param(
+            {"dtype_backend": "numpy-nullable"},
+            ValueError,
+            id="invalid-backend-name",
+        ),
+        pytest.param(
+            {
+                "dtype_backend": "pyarrow",
+                "to_pandas_kwargs": {"types_mapper": pd.ArrowDtype},
+            },
+            TypeError,
+            id="backend-and-matching-mapper",
+        ),
+        pytest.param(
+            {
+                "dtype_backend": "numpy_nullable",
+                "to_pandas_kwargs": {"types_mapper": pd.ArrowDtype},
+            },
+            TypeError,
+            id="backend-and-different-mapper",
+        ),
+    ],
+)
+def test_read_parquet_dtype_backend_invalid(parquet_path, kwargs, error):
+    with pytest.raises(error):
+        read_parquet(parquet_path, **kwargs)
+
+
+@pytest.mark.skipif(
+    Version(pyarrow.__version__) < Version("19.0.0"),
+    reason="pyarrow < 19 cannot round-trip list columns",
+)
+def test_read_parquet_dtype_backend_pyarrow_list(tmp_path: Path):
+    path = tmp_path / "list_int.parquet"
+    list_int = pyarrow.list_(pyarrow.int64())
+    list_dtype = ArrowDtype(list_int)
+    gdf = GeoDataFrame(
+        {
+            "list_int": pd.Series([[1, 1], [2, 2], [3, 3]], dtype=list_dtype),
+            "geometry": [Point(1, 1), Point(2, 2), Point(3, 3)],
+        }
+    )
+    gdf.to_parquet(path)
+    result = read_parquet(path, dtype_backend="pyarrow")
+    assert result["list_int"].dtype == list_dtype
+    assert isinstance(result["geometry"].dtype, GeometryDtype)
