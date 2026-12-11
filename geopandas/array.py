@@ -97,7 +97,7 @@ class GeometryDtype(ExtensionDtype):
             raise TypeError(
                 f"'construct_from_string' expects a string, got {type(string)}"
             )
-        elif string == cls.name:
+        elif string == "geometry":
             return cls()
         elif string == "geometry[spherical]":
             return cls(engine="spherical")
@@ -320,6 +320,13 @@ def from_wkb(
     if isinstance(data, ExtensionArray):
         data = data.to_numpy(na_value=None)
     return GeometryArray(shapely.from_wkb(data, on_invalid=on_invalid), crs=crs)
+
+
+def to_wkb(geoms: GeometryArray, **kwargs):
+    """Convert GeometryArray to a numpy object array of WKB objects."""
+    if not isinstance(geoms, GeometryArray):
+        raise ValueError("'geoms' must be a GeometryArray")
+    return shapely.to_wkb(geoms, **kwargs)
 
 
 def from_wkt(
