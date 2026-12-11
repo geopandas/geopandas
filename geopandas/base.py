@@ -1361,10 +1361,10 @@ GeometryCollection
         By default, you get back a GeoSeries of polygons:
 
         >>> s.voronoi_polygons()
-        0        POLYGON ((-2 5, 1 2, -2 -1, -2 5))
-        1           POLYGON ((4 5, 1 2, -2 5, 4 5))
-        2       POLYGON ((-2 -1, 1 2, 4 -1, -2 -1))
-        3    POLYGON ((4 -1, 4 -1, 1 2, 4 5, 4 -1))
+        0      POLYGON ((-2 -1, -2 5, 1 2, -2 -1))
+        1         POLYGON ((-2 5, 4 5, 1 2, -2 5))
+        2       POLYGON ((4 -1, -2 -1, 1 2, 4 -1))
+        3    POLYGON ((4 5, 4 -1, 4 -1, 1 2, 4 5))
         dtype: geometry
 
         If you set only_edges to True, you get back LineStrings representing the
@@ -1381,10 +1381,10 @@ GeometryCollection
 
         >>> limit = Polygon([(-10, -10), (0, 15), (15, 15), (15, 0)])
         >>> s.voronoi_polygons(extend_to=limit)
-        0              POLYGON ((-10 13, 1 2, -10 -9, -10 13))
-        1    POLYGON ((15 15, 15 -10, 13 -10, 1 2, 14 15, 1...
-        2    POLYGON ((-10 -10, -10 -9, 1 2, 13 -10, -10 -10))
-        3       POLYGON ((-10 15, 14 15, 1 2, -10 13, -10 15))
+        0              POLYGON ((-10 -9, -10 13, 1 2, -10 -9))
+        1    POLYGON ((14 15, 15 15, 15 -10, 13 -10, 1 2, 1...
+        2     POLYGON ((13 -10, -10 -10, -10 -9, 1 2, 13 -10))
+        3       POLYGON ((-10 13, -10 15, 14 15, 1 2, -10 13))
         dtype: geometry
 
         The method supports any geometry type but keep in mind that the underlying
@@ -1407,13 +1407,13 @@ GeometryCollection
         >>> s2.voronoi_polygons()
         0    POLYGON ((1.5 1.5, 1.5 0.5, 0.5 0.5, 0.5 1.5, ...
         1    POLYGON ((1.5 0.5, 1.5 1.5, 2 2, 2.5 2, 2.5 0....
-        2    POLYGON ((-3 -3, -3 0.5, 0.5 0.5, 0.5 -3, -3 -3))
-        3    POLYGON ((0.5 -3, 0.5 0.5, 1.5 0.5, 1.5 -3, 0....
-        4     POLYGON ((-3 5, 0.5 1.5, 0.5 0.5, -3 0.5, -3 5))
-        5    POLYGON ((-3 6, -2 6, 2 2, 1.5 1.5, 0.5 1.5, -...
-        6    POLYGON ((1.5 -3, 1.5 0.5, 2.5 0.5, 6 -3, 1.5 ...
-        7       POLYGON ((6 6, 6 3.75, 2.5 2, 2 2, -2 6, 6 6))
-        8       POLYGON ((6 -3, 2.5 0.5, 2.5 2, 6 3.75, 6 -3))
+        2    POLYGON ((0.5 -3, -3 -3, -3 0.5, 0.5 0.5, 0.5 ...
+        3    POLYGON ((1.5 -3, 0.5 -3, 0.5 0.5, 1.5 0.5, 1....
+        4    POLYGON ((-3 0.5, -3 5, 0.5 1.5, 0.5 0.5, -3 0...
+        5    POLYGON ((-3 5, -3 6, -2 6, 2 2, 1.5 1.5, 0.5 ...
+        6     POLYGON ((6 -3, 1.5 -3, 1.5 0.5, 2.5 0.5, 6 -3))
+        7      POLYGON ((-2 6, 6 6, 6 3.75, 2.5 2, 2 2, -2 6))
+        8     POLYGON ((6 3.75, 6 -3, 2.5 0.5, 2.5 2, 6 3.75))
         dtype: geometry
 
         See Also
@@ -2181,8 +2181,8 @@ GeometryCollection
         dtype: geometry
 
         >>> s.make_valid()
-        0    MULTIPOLYGON (((1 1, 0 0, 0 2, 1 1)), ((2 0, 1...
-        1    GEOMETRYCOLLECTION (POLYGON ((2 0, 0 0, 0 1, 2...
+        0    MULTIPOLYGON (((1 1, 0 0, 0 2, 1 1)), ((1 1, 2...
+        1    GEOMETRYCOLLECTION (POLYGON ((0 1, 2 0, 0 0, 0...
         2                           LINESTRING (0 0, 1 1, 1 0)
         dtype: geometry
         """
@@ -2491,7 +2491,7 @@ GeometryCollection
 
         >>> union = s.unary_union
         >>> print(union)
-        POLYGON ((0 1, 0 2, 2 2, 2 0, 1 0, 0 0, 0 1))
+        POLYGON ((0 0, 0 1, 0 2, 2 2, 2 0, 1 0, 0 0))
 
         See Also
         --------
@@ -2556,7 +2556,7 @@ GeometryCollection
         dtype: geometry
 
         >>> s.union_all()
-        <POLYGON ((0 1, 0 2, 2 2, 2 0, 1 0, 0 0, 0 1))>
+        <POLYGON ((0 0, 0 1, 0 2, 2 2, 2 0, 1 0, 0 0))>
         """
         return self.geometry.values.union_all(method=method, grid_size=grid_size)
 
@@ -2581,7 +2581,7 @@ GeometryCollection
         dtype: geometry
 
         >>> s.intersection_all()
-        <POLYGON ((1 1, 1 1.5, 1.5 1.5, 1.5 1, 1 1))>
+        <POLYGON ((1.5 1, 1 1, 1 1.5, 1.5 1.5, 1.5 1))>
         """
         return self.geometry.values.intersection_all()
 
@@ -4487,11 +4487,11 @@ GeometryCollection
            :align: center
 
         >>> s.difference(Polygon([(0, 0), (1, 1), (0, 1)]))
-        0       POLYGON ((0 2, 2 2, 1 1, 0 1, 0 2))
-        1         POLYGON ((0 2, 2 2, 1 1, 0 1, 0 2))
-        2                       LINESTRING (1 1, 2 2)
-        3    MULTILINESTRING ((2 0, 1 1), (1 1, 0 2))
-        4                                 POINT EMPTY
+        0    POLYGON ((0 1, 0 2, 2 2, 1 1, 0 1))
+        1    POLYGON ((0 1, 0 2, 2 2, 1 1, 0 1))
+        2                  LINESTRING (1 1, 2 2)
+        3             LINESTRING (2 0, 1 1, 0 2)
+        4                            POINT EMPTY
         dtype: geometry
 
         We can also check two GeoSeries against each other, row by row.
@@ -4503,18 +4503,18 @@ GeometryCollection
         .. image:: ../../../_static/binary_op-02.svg
 
         >>> s.difference(s2, align=True)
-        0                                        None
-        1         POLYGON ((0 2, 2 2, 1 1, 0 1, 0 2))
-        2    MULTILINESTRING ((0 0, 1 1), (1 1, 2 2))
-        3                            LINESTRING EMPTY
-        4                                 POINT (0 1)
-        5                                        None
+        0                                   None
+        1    POLYGON ((0 1, 0 2, 2 2, 1 1, 0 1))
+        2             LINESTRING (0 0, 1 1, 2 2)
+        3                       LINESTRING EMPTY
+        4                            POINT (0 1)
+        5                                   None
         dtype: geometry
 
         >>> s.difference(s2, align=False)
-        0         POLYGON ((0 2, 2 2, 1 1, 0 1, 0 2))
-        1    POLYGON ((0 0, 0 2, 1 2, 2 2, 1 1, 0 0))
-        2    MULTILINESTRING ((0 0, 1 1), (1 1, 2 2))
+        0         POLYGON ((0 1, 0 2, 2 2, 1 1, 0 1))
+        1    POLYGON ((1 1, 0 0, 0 2, 1 2, 2 2, 1 1))
+        2                  LINESTRING (0 0, 1 1, 2 2)
         3                       LINESTRING (2 0, 0 2)
         4                                 POINT EMPTY
         dtype: geometry
@@ -4607,11 +4607,11 @@ GeometryCollection
            :align: center
 
         >>> s.symmetric_difference(Polygon([(0, 0), (1, 1), (0, 1)]))
-        0                  POLYGON ((0 2, 2 2, 1 1, 0 1, 0 2))
-        1                  POLYGON ((0 2, 2 2, 1 1, 0 1, 0 2))
-        2    GEOMETRYCOLLECTION (POLYGON ((0 0, 0 1, 1 1, 0...
-        3    GEOMETRYCOLLECTION (POLYGON ((0 0, 0 1, 1 1, 0...
-        4                       POLYGON ((0 1, 1 1, 0 0, 0 1))
+        0                  POLYGON ((0 1, 0 2, 2 2, 1 1, 0 1))
+        1                  POLYGON ((0 1, 0 2, 2 2, 1 1, 0 1))
+        2    GEOMETRYCOLLECTION (POLYGON ((1 1, 0 0, 0 1, 1...
+        3    GEOMETRYCOLLECTION (POLYGON ((1 1, 0 0, 0 1, 1...
+        4                       POLYGON ((0 0, 0 1, 1 1, 0 0))
         dtype: geometry
 
         We can also check two GeoSeries against each other, row by row.
@@ -4624,7 +4624,7 @@ GeometryCollection
 
         >>> s.symmetric_difference(s2, align=True)
         0                                                 None
-        1                  POLYGON ((0 2, 2 2, 1 1, 0 1, 0 2))
+        1                  POLYGON ((0 1, 0 2, 2 2, 1 1, 0 1))
         2    MULTILINESTRING ((0 0, 1 1), (1 1, 2 2), (1 0,...
         3                                     LINESTRING EMPTY
         4                            MULTIPOINT ((0 1), (1 1))
@@ -4632,8 +4632,8 @@ GeometryCollection
         dtype: geometry
 
         >>> s.symmetric_difference(s2, align=False)
-        0                  POLYGON ((0 2, 2 2, 1 1, 0 1, 0 2))
-        1    GEOMETRYCOLLECTION (POLYGON ((0 0, 0 2, 1 2, 2...
+        0                  POLYGON ((0 1, 0 2, 2 2, 1 1, 0 1))
+        1    GEOMETRYCOLLECTION (POLYGON ((1 1, 0 0, 0 2, 1...
         2    MULTILINESTRING ((0 0, 1 1), (1 1, 2 2), (2 0,...
         3                                LINESTRING (2 0, 0 2)
         4                                          POINT EMPTY
@@ -4727,11 +4727,11 @@ GeometryCollection
            :align: center
 
         >>> s.union(Polygon([(0, 0), (1, 1), (0, 1)]))
-        0             POLYGON ((0 0, 0 1, 0 2, 2 2, 1 1, 0 0))
-        1             POLYGON ((0 0, 0 1, 0 2, 2 2, 1 1, 0 0))
-        2    GEOMETRYCOLLECTION (POLYGON ((0 0, 0 1, 1 1, 0...
-        3    GEOMETRYCOLLECTION (POLYGON ((0 0, 0 1, 1 1, 0...
-        4                       POLYGON ((0 1, 1 1, 0 0, 0 1))
+        0             POLYGON ((1 1, 0 0, 0 1, 0 2, 2 2, 1 1))
+        1             POLYGON ((1 1, 0 0, 0 1, 0 2, 2 2, 1 1))
+        2    GEOMETRYCOLLECTION (POLYGON ((1 1, 0 0, 0 1, 1...
+        3    GEOMETRYCOLLECTION (POLYGON ((1 1, 0 0, 0 1, 1...
+        4                       POLYGON ((0 0, 0 1, 1 1, 0 0))
         dtype: geometry
 
         We can also check two GeoSeries against each other, row by row.
@@ -4744,7 +4744,7 @@ GeometryCollection
 
         >>> s.union(s2, align=True)
         0                                                 None
-        1             POLYGON ((0 0, 0 1, 0 2, 2 2, 1 1, 0 0))
+        1             POLYGON ((1 1, 0 0, 0 1, 0 2, 2 2, 1 1))
         2    MULTILINESTRING ((0 0, 1 1), (1 1, 2 2), (1 0,...
         3                                LINESTRING (2 0, 0 2)
         4                            MULTIPOINT ((0 1), (1 1))
@@ -4752,8 +4752,8 @@ GeometryCollection
         dtype: geometry
 
         >>> s.union(s2, align=False)
-        0             POLYGON ((0 0, 0 1, 0 2, 2 2, 1 1, 0 0))
-        1    GEOMETRYCOLLECTION (POLYGON ((0 0, 0 2, 1 2, 2...
+        0             POLYGON ((1 1, 0 0, 0 1, 0 2, 2 2, 1 1))
+        1    GEOMETRYCOLLECTION (POLYGON ((1 1, 0 0, 0 2, 1...
         2    MULTILINESTRING ((0 0, 1 1), (1 1, 2 2), (2 0,...
         3                                LINESTRING (2 0, 0 2)
         4                                          POINT (0 1)
@@ -4845,8 +4845,8 @@ GeometryCollection
            :align: center
 
         >>> s.intersection(Polygon([(0, 0), (1, 1), (0, 1)]))
-        0    POLYGON ((0 0, 0 1, 1 1, 0 0))
-        1    POLYGON ((0 0, 0 1, 1 1, 0 0))
+        0    POLYGON ((1 1, 0 0, 0 1, 1 1))
+        1    POLYGON ((1 1, 0 0, 0 1, 1 1))
         2             LINESTRING (0 0, 1 1)
         3                       POINT (1 1)
         4                       POINT (0 1)
@@ -4862,7 +4862,7 @@ GeometryCollection
 
         >>> s.intersection(s2, align=True)
         0                              None
-        1    POLYGON ((0 0, 0 1, 1 1, 0 0))
+        1    POLYGON ((1 1, 0 0, 0 1, 1 1))
         2                       POINT (1 1)
         3             LINESTRING (2 0, 0 2)
         4                       POINT EMPTY
@@ -4870,7 +4870,7 @@ GeometryCollection
         dtype: geometry
 
         >>> s.intersection(s2, align=False)
-        0    POLYGON ((0 0, 0 1, 1 1, 0 0))
+        0    POLYGON ((1 1, 0 0, 0 1, 1 1))
         1             LINESTRING (1 1, 1 2)
         2                       POINT (1 1)
         3                       POINT (1 1)
@@ -5246,7 +5246,7 @@ GeometryCollection
         >>> s.shared_paths(s2, align=False)
         0    GEOMETRYCOLLECTION (MULTILINESTRING ((1 1, 0 1...
         1    GEOMETRYCOLLECTION (MULTILINESTRING EMPTY, MUL...
-        2    GEOMETRYCOLLECTION (MULTILINESTRING ((1 0, 2 0...
+        2    GEOMETRYCOLLECTION (MULTILINESTRING ((2 1, 1 1...
         dtype: geometry
 
         See Also
@@ -6534,8 +6534,8 @@ GeometryCollection
         ...     Polygon([(1, 1), (2, 2), (1, 2), (1, 1)]),
         ... ])
         >>> s.build_area()
-        0    POLYGON ((0 3, 3 3, 3 0, 0 0, 0 3), (1 1, 2 2,...
-        1    POLYGON ((4 2, 2 9, 8 12, 8 19, 16 16, 18 4, 4...
+        0    POLYGON ((0 0, 0 3, 3 3, 3 0, 0 0), (1 1, 2 2,...
+        1    POLYGON ((18 4, 4 2, 2 9, 8 12, 8 19, 16 16, 1...
         Name: polygons, dtype: geometry
 
         """
