@@ -6,7 +6,7 @@ import operator
 import typing
 import warnings
 from functools import lru_cache
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, Self
 
 import numpy as np
 import pandas as pd
@@ -322,7 +322,7 @@ def from_wkb(
     return GeometryArray(shapely.from_wkb(data, on_invalid=on_invalid), crs=crs)
 
 
-def to_wkb(geoms: GeometryArray, **kwargs):
+def to_wkb(geoms: GeometryArray, hex: bool = False, **kwargs):
     """Convert GeometryArray to a numpy object array of WKB objects."""
     # keeping for back compat for now, but dispatching to the array method
     if not isinstance(geoms, GeometryArray):
@@ -423,7 +423,73 @@ def points_from_xy(
 
 
 class BaseGeometryArray(ExtensionArray):
-    pass
+    _scalar_type: object
+
+    def __getitem__(self, idx) -> Self | BaseGeometry:
+        if isinstance(idx, numbers.Integral):
+            return self._data[idx]
+        elif (
+            isinstance(idx, slice)
+            and idx.start is None
+            and idx.stop is None
+            and idx.step is None
+        ):
+            # special case of a full slice -> preserve the sindex
+            # (to ensure view() preserves it as well)
+            result = type(self)(self._data[idx], crs=self.crs)
+            result._sindex = self._sindex
+            return result
+
+        # array-like, slice
+        # validate and convert IntegerArray/BooleanArray
+        # to numpy array, pass-through non-array-like indexers
+        idx = pd.api.indexers.check_array_indexer(self, idx)
+        return type(self)(self._data[idx], crs=self.crs)
+
+    def __setitem__(self, key, value):
+        # validate and convert IntegerArray/BooleanArray
+        # keys to numpy array, pass-through non-array-like indexers
+        key = pd.api.indexers.check_array_indexer(self, key)
+        if isinstance(value, pd.Series):
+            value = value.values
+        if isinstance(value, pd.DataFrame):
+            value = value.values.flatten()
+        if isinstance(value, list | np.ndarray):
+            value = from_shapely(value)
+        if isinstance(value, type(self)):
+            if isinstance(key, numbers.Integral):
+                raise ValueError("cannot set a single element with an array")
+            self._data[key] = value._data
+        elif isinstance(value, self._scalar_type) or isna(value):
+            if isna(value):
+                # internally only use None as missing value indicator
+                # but accept others
+                value = None
+            elif isinstance(value, self._scalar_type):
+                value = from_shapely([value])._data[0]
+            else:
+                raise TypeError("should be valid geometry")
+            if isinstance(key, slice | list | np.ndarray):
+                value_array = np.empty(1, dtype=object)
+                value_array[:] = [value]
+                self._data[key] = value_array
+            else:
+                self._data[key] = value
+        else:
+            raise TypeError(
+                f"Value should be either a {self._scalar_type} or None, got {value!s}"
+            )
+
+        # invalidate spatial index
+        self._sindex = None
+
+        # TODO: use this once pandas-dev/pandas#33457 is fixed
+        # if hasattr(value, "crs"):
+        #     if value.crs and (value.crs != self.crs):
+        #         raise ValueError(
+        #             "CRS mismatch between CRS of the passed geometries "
+        #             "and CRS of existing geometries."
+        #         )
 
 
 class GeometryArray(BaseGeometryArray):
@@ -433,6 +499,7 @@ class GeometryArray(BaseGeometryArray):
     """
 
     _dtype = GeometryDtype()
+    _scalar_type = BaseGeometry
 
     def __init__(self, data, crs: Any | None = None):
         if isinstance(data, self.__class__):
@@ -543,72 +610,6 @@ class GeometryArray(BaseGeometryArray):
 
     def __len__(self) -> int:
         return self.shape[0]
-
-    def __getitem__(self, idx) -> GeometryArray:
-        if isinstance(idx, numbers.Integral):
-            return self._data[idx]
-        elif (
-            isinstance(idx, slice)
-            and idx.start is None
-            and idx.stop is None
-            and idx.step is None
-        ):
-            # special case of a full slice -> preserve the sindex
-            # (to ensure view() preserves it as well)
-            result = GeometryArray(self._data[idx], crs=self.crs)
-            result._sindex = self._sindex
-            return result
-
-        # array-like, slice
-        # validate and convert IntegerArray/BooleanArray
-        # to numpy array, pass-through non-array-like indexers
-        idx = pd.api.indexers.check_array_indexer(self, idx)
-        return GeometryArray(self._data[idx], crs=self.crs)
-
-    def __setitem__(self, key, value):
-        # validate and convert IntegerArray/BooleanArray
-        # keys to numpy array, pass-through non-array-like indexers
-        key = pd.api.indexers.check_array_indexer(self, key)
-        if isinstance(value, pd.Series):
-            value = value.values
-        if isinstance(value, pd.DataFrame):
-            value = value.values.flatten()
-        if isinstance(value, list | np.ndarray):
-            value = from_shapely(value)
-        if isinstance(value, GeometryArray):
-            if isinstance(key, numbers.Integral):
-                raise ValueError("cannot set a single element with an array")
-            self._data[key] = value._data
-        elif isinstance(value, BaseGeometry) or isna(value):
-            if isna(value):
-                # internally only use None as missing value indicator
-                # but accept others
-                value = None
-            elif isinstance(value, BaseGeometry):
-                value = from_shapely([value])._data[0]
-            else:
-                raise TypeError("should be valid geometry")
-            if isinstance(key, slice | list | np.ndarray):
-                value_array = np.empty(1, dtype=object)
-                value_array[:] = [value]
-                self._data[key] = value_array
-            else:
-                self._data[key] = value
-        else:
-            raise TypeError(
-                f"Value should be either a BaseGeometry or None, got {value!s}"
-            )
-
-        # invalidate spatial index
-        self._sindex = None
-
-        # TODO: use this once pandas-dev/pandas#33457 is fixed
-        # if hasattr(value, "crs"):
-        #     if value.crs and (value.crs != self.crs):
-        #         raise ValueError(
-        #             "CRS mismatch between CRS of the passed geometries "
-        #             "and CRS of existing geometries."
-        #         )
 
     def __getstate__(self):
         return (self.to_wkb(), self._crs)

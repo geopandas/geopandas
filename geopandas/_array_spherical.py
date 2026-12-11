@@ -1,4 +1,3 @@
-import numbers
 import operator
 import warnings
 from functools import lru_cache
@@ -165,6 +164,7 @@ class GeographyArray(BaseGeometryArray):
     """Class wrapping a numpy array of Spherely objects."""
 
     _dtype = GeometryDtype(engine="spherical")
+    _scalar_type = spherely.Geography
 
     def __init__(self, data, crs=None):
         if isinstance(data, self.__class__):
@@ -258,60 +258,6 @@ class GeographyArray(BaseGeometryArray):
 
     def __len__(self):
         return self.shape[0]
-
-    def __getitem__(self, idx):
-        if isinstance(idx, numbers.Integral):
-            return self._data[idx]
-        # array-like, slice
-        # validate and convert IntegerArray/BooleanArray
-        # to numpy array, pass-through non-array-like indexers
-        idx = pd.api.indexers.check_array_indexer(self, idx)
-        return GeographyArray(self._data[idx], crs=self.crs)
-
-    def __setitem__(self, key, value):
-        # validate and convert IntegerArray/BooleanArray
-        # keys to numpy array, pass-through non-array-like indexers
-        key = pd.api.indexers.check_array_indexer(self, key)
-        if isinstance(value, pd.Series):
-            value = value.values
-        if isinstance(value, pd.DataFrame):
-            value = value.values.flatten()
-        if isinstance(value, list | np.ndarray):
-            value = from_spherely(value)
-        if isinstance(value, GeographyArray):
-            if isinstance(key, numbers.Integral):
-                raise ValueError("cannot set a single element with an array")
-            self._data[key] = value._data
-        elif isinstance(value, spherely.Geography) or isna(value):
-            if isna(value):
-                # internally only use None as missing value indicator
-                # but accept others
-                value = None
-            elif isinstance(value, spherely.Geography):
-                value = from_spherely([value])._data[0]
-            else:
-                raise TypeError("should be valid geometry")
-            if isinstance(key, slice | list | np.ndarray):
-                value_array = np.empty(1, dtype=object)
-                value_array[:] = [value]
-                self._data[key] = value_array
-            else:
-                self._data[key] = value
-        else:
-            raise TypeError(
-                f"Value should be either a BaseGeometry or None, got {value!s}"
-            )
-
-        # invalidate spatial index
-        self._sindex = None
-
-        # TODO: use this once pandas-dev/pandas#33457 is fixed
-        # if hasattr(value, "crs"):
-        #     if value.crs and (value.crs != self.crs):
-        #         raise ValueError(
-        #             "CRS mismatch between CRS of the passed geometries "
-        #             "and CRS of existing geometries."
-        #         )
 
     def __getstate__(self):
         return (self.to_wkb(), self._crs)
