@@ -1,11 +1,38 @@
 # Changelog
 
-## Version 1.3.0
+## Development version
+
+New features and improvements:
+
+- GeoPandas can now compute area and length of a geometry using geodesic computation
+  instead of a planar one, when geometries are in a geographic CRS. This can be
+  controlled by `geopandas.options.geodesic_calculation`, which is `False` by default.
+  When changed to `True`, both `.area` and `.length` attributes will automatically use
+  geodesic computation when needed. In GeoPandas 2.0, geodesic calculations will 
+  be enabled by default (#3615).
 
 Bug fixes:
 
 - Fix `GeoDataFrame.add_prefix` and `GeoDataFrame.add_suffix` losing track of the
   active geometry column when renaming the columns (#2411).
+
+## Version 1.2.1 (December 2, 2026)
+
+Change to a new feature in 1.2.0:
+
+- The `add_plot` keyword in `GeoDataFrame.plot` and `GeoSeries.plot` now defaults to None. 
+  If None, labels are added only to axes without an existing label and, for axes shared 
+  with others , only on the exterior of the grid (bottom for the x-axis, left for the 
+  y-axis). If True, labels are added to all axes. If False, no labels are added (#3886).
+
+Bug fixes:
+
+- Fix the colorbar being shrunk when plotting with a `"compressed"` matplotlib
+  layout, which already sizes the colorbar to match the map (#3885).
+- `GeoDataFrame.explode()` now correctly handles being passed a geometry column
+  besides the active geometry column (#3909).
+- Fix hangling of attributes passed as list-like to `ec`, `fc`, and `ls` style keywords 
+  in static plotting (#3900).
 
 ## Version 1.2.0 (September 28, 2026)
 

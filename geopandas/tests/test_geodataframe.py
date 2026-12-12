@@ -354,18 +354,13 @@ class TestDataFrame:
         # Set the Series to be Point(i,i) where i is the index
         self.df.index = range(len(self.df) - 1, -1, -1)
 
-        d = {}
-        for i in range(len(self.df)):
-            d[i] = Point(i, i)
-        g = GeoSeries(d)
+        g = GeoSeries({i: Point(i, i) for i in range(len(self.df))})
         # At this point, the DataFrame index is [4,3,2,1,0] and the
         # GeoSeries index is [0,1,2,3,4]. Make sure set_geometry aligns
         # them to match indexes
         df = self.df.set_geometry(g)
-
-        for i, r in df.iterrows():
-            assert i == r["geometry"].x
-            assert i == r["geometry"].y
+        assert df.index.tolist() == [4, 3, 2, 1, 0]
+        assert df.geometry.x.tolist() == [4, 3, 2, 1, 0]
 
     def test_set_geometry_empty(self):
         df = pd.DataFrame(columns=["a", "geometry"], index=pd.DatetimeIndex([]))
@@ -1523,7 +1518,8 @@ class TestConstructor:
         # GH1763 https://github.com/geopandas/geopandas/issues/1763
         crs = "EPSG:4326"
         df = pd.DataFrame(
-            [[1, 0], [0, 1]], columns=[["location", "location"], ["x", "y"]]
+            [[1, 0], [0, 1]],
+            columns=pd.MultiIndex.from_arrays([["location", "location"], ["x", "y"]]),
         )
         x_col = df["location", "x"]
         y_col = df["location", "y"]
@@ -1542,11 +1538,13 @@ class TestConstructor:
         crs = "EPSG:4326"
         df = pd.DataFrame(
             [[1, 0], [0, 1]],
-            columns=[
-                ["foo", "foo"],
-                ["location", "location"],
-                ["x", "y"],
-            ],
+            columns=pd.MultiIndex.from_arrays(
+                [
+                    ["foo", "foo"],
+                    ["location", "location"],
+                    ["x", "y"],
+                ]
+            ),
         )
 
         x_col = df["foo", "location", "x"]
@@ -1564,11 +1562,13 @@ class TestConstructor:
         crs = "EPSG:4326"
         df = pd.DataFrame(
             [[1, 0], [0, 1]],
-            columns=[
-                ["foo", "foo"],
-                ["location", "location"],
-                ["x", "y"],
-            ],
+            columns=pd.MultiIndex.from_arrays(
+                [
+                    ["foo", "foo"],
+                    ["location", "location"],
+                    ["x", "y"],
+                ]
+            ),
         )
 
         x_col = df["foo", "location", "x"]
@@ -1699,7 +1699,10 @@ def test_geodataframe_crs_colname():
     assert getattr(gdf, "crs") is None
 
     # test multiindex handling
-    df = pd.DataFrame([[1, 0], [0, 1]], columns=[["crs", "crs"], ["x", "y"]])
+    df = pd.DataFrame(
+        [[1, 0], [0, 1]],
+        columns=pd.MultiIndex.from_arrays([["crs", "crs"], ["x", "y"]]),
+    )
     x_col = df["crs", "x"]
     y_col = df["crs", "y"]
 

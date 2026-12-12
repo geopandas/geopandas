@@ -22,11 +22,10 @@ from geopandas.array import (
     from_wkb,
     from_wkt,
     points_from_xy,
-    to_wkb,
-    to_wkt,
 )
 
 import pytest
+from geopandas.tests.util import with_option
 
 triangle_no_missing = [
     shapely.geometry.Polygon([(random.random(), random.random()) for i in range(3)])
@@ -183,19 +182,19 @@ def test_from_wkb_on_invalid():
 
 def test_to_wkb():
     P = from_shapely(points_no_missing)
-    res = to_wkb(P)
+    res = P.to_wkb()
     exp = np.array([p.wkb for p in points_no_missing], dtype=object)
     assert isinstance(res, np.ndarray)
     np.testing.assert_array_equal(res, exp)
 
-    res = to_wkb(P, hex=True)
+    res = P.to_wkb(hex=True)
     exp = np.array([p.wkb_hex for p in points_no_missing], dtype=object)
     assert isinstance(res, np.ndarray)
     np.testing.assert_array_equal(res, exp)
 
     # missing values
     a = from_shapely([None, points_no_missing[0]])
-    res = to_wkb(a)
+    res = a.to_wkb()
     assert res[0] is None
 
 
@@ -256,14 +255,14 @@ def test_from_wkt_on_invalid():
 
 def test_to_wkt():
     P = from_shapely(points_no_missing)
-    res = to_wkt(P, rounding_precision=-1)
+    res = P.to_wkt(rounding_precision=-1)
     exp = np.array([p.wkt for p in points_no_missing], dtype=object)
     assert isinstance(res, np.ndarray)
     np.testing.assert_array_equal(res, exp)
 
     # missing values
     a = from_shapely([None, points_no_missing[0]])
-    res = to_wkt(a)
+    res = a.to_wkt()
     assert res[0] is None
 
 
@@ -510,6 +509,26 @@ def test_unary_float(attr):
     assert result.dtype == np.dtype("float64")
     expected = [getattr(t, attr) if t is not None else na_value for t in triangles]
     np.testing.assert_allclose(result, expected)
+
+
+@pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not installed")
+@pytest.mark.parametrize("attr", ["area", "length"])
+def test_geodesic_unary_float(attr):
+    with with_option("geodesic_calculation", True):
+        for arr, geoms in ((T, triangles), (P, points)):
+            arr = arr.copy()
+            arr.crs = 4326
+            result = getattr(arr, attr)
+            assert isinstance(result, np.ndarray)
+            assert result.dtype == np.dtype("float64")
+            assert result.shape == (len(arr),)
+            missing = np.array([g is None for g in geoms])
+            np.testing.assert_array_equal(np.isnan(result), missing)
+            assert (result[~missing] >= 0).all()
+
+        result = getattr(from_shapely([], crs=4326), attr)
+        assert result.dtype == np.dtype("float64")
+        assert len(result) == 0
 
 
 def test_geom_types():

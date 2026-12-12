@@ -834,6 +834,18 @@ class TestPolygonPlotting:
         _check_colors(2, ax.collections[0].get_facecolors(), [(0.5, 0.5, 0.5, 0.5)] * 2)
         _check_colors(2, ax.collections[0].get_edgecolors(), [(0.4, 0.5, 0.6, 0.5)] * 2)
 
+        # check ec and fc shorthands with rgba tuple
+        ax = self.df.plot(fc=(0.5, 0.5, 0.5), ec=(0.4, 0.5, 0.6))
+        _check_colors(2, ax.collections[0].get_facecolors(), [(0.5, 0.5, 0.5)] * 2)
+        _check_colors(2, ax.collections[0].get_edgecolors(), [(0.4, 0.5, 0.6)] * 2)
+
+        ax = self.df.plot(fc=(0.5, 0.5, 0.5, 0.5), ec=(0.4, 0.5, 0.6, 0.5))
+        _check_colors(2, ax.collections[0].get_facecolors(), [(0.5, 0.5, 0.5, 0.5)] * 2)
+        _check_colors(2, ax.collections[0].get_edgecolors(), [(0.4, 0.5, 0.6, 0.5)] * 2)
+
+        ax = self.polys.plot(ec=["g", "r"])
+        _check_colors(2, ax.collections[0].get_edgecolors(), ["g", "r"])
+
     def test_style_kwargs_linestyle(self):
         #   single
         ax = self.df.plot(linestyle=":", linewidth=1)
@@ -841,6 +853,10 @@ class TestPolygonPlotting:
 
         # tuple
         ax = self.df.plot(linestyle=(0, (3, 10, 1, 15)), linewidth=1)
+        assert [(0, [3, 10, 1, 15])] == ax.collections[0].get_linestyle()
+
+        # tuple with ls shorthand
+        ax = self.df.plot(ls=(0, (3, 10, 1, 15)), linewidth=1)
         assert [(0, [3, 10, 1, 15])] == ax.collections[0].get_linestyle()
 
         #   multiple
@@ -911,6 +927,15 @@ class TestPolygonPlotting:
 
         cax = _get_colorbar_ax(ax.get_figure())
         assert cax.get_xlabel() == label_txt
+
+    def test_colorbar_compressed_layout(self):
+        # GH3885 - with the compressed layout engine, matplotlib sizes the
+        # colorbar to match the axes, so we should not shrink it
+        fig, ax = plt.subplots(layout="compressed")
+        self.df.plot(column="values", ax=ax, legend=True)
+        fig.draw_without_rendering()
+        cax = _get_colorbar_ax(fig)
+        assert cax.get_position().height == pytest.approx(ax.get_position().height)
 
     if MPL_DECORATORS:
         """Test that geometries are properly normalized so holes appear."""
@@ -2835,8 +2860,6 @@ class TestAxisLabels:
         assert ax.get_ylabel() == "y"
 
     def test_passed_ax(self):
-        import matplotlib.pyplot as plt
-
         _, ax = plt.subplots()
         ax = self.nybb.plot(ax=ax)
         assert ax.get_xlabel() == "Easting [US survey foot]"
@@ -2848,12 +2871,17 @@ class TestAxisLabels:
         assert ax.get_ylabel() == "Northing [US survey foot]"
 
     def test_preservation(self):
-        import matplotlib.pyplot as plt
-
         _, ax = plt.subplots()
         ax.set_xlabel("xlabel")
         ax = self.nybb.plot(ax=ax)
         assert ax.get_xlabel() == "xlabel"
+        assert ax.get_ylabel() == "Northing [US survey foot]"
+
+    def test_overriding(self):
+        _, ax = plt.subplots()
+        ax.set_xlabel("xlabel")
+        ax = self.nybb.plot(ax=ax, add_labels=True)
+        assert ax.get_xlabel() == "Easting [US survey foot]"
         assert ax.get_ylabel() == "Northing [US survey foot]"
 
     def test_no_labels(self):
@@ -2871,6 +2899,34 @@ class TestAxisLabels:
         ax2 = self.nybb.geometry.plot(add_labels=False)
         assert ax2.get_xlabel() == ""
         assert ax2.get_ylabel() == ""
+
+    def test_subplot_sharey(self):
+        _, axs = plt.subplots(1, 2, sharey=True)
+        self.nybb.plot(ax=axs[0])
+        self.nybb.plot(ax=axs[1])
+
+        assert axs[0].get_xlabel() == "Easting [US survey foot]"
+        assert axs[0].get_ylabel() == "Northing [US survey foot]"
+
+        assert axs[1].get_xlabel() == "Easting [US survey foot]"
+        assert axs[1].get_ylabel() == ""
+
+    def test_subplot_share_both(self):
+        _, axs = plt.subplots(2, 2, sharey=True, sharex=True)
+        for ax in axs.flat:
+            self.nybb.plot(ax=ax)
+
+        assert axs[0][0].get_xlabel() == ""
+        assert axs[0][0].get_ylabel() == "Northing [US survey foot]"
+
+        assert axs[0][1].get_xlabel() == ""
+        assert axs[0][1].get_ylabel() == ""
+
+        assert axs[1][0].get_xlabel() == "Easting [US survey foot]"
+        assert axs[1][0].get_ylabel() == "Northing [US survey foot]"
+
+        assert axs[1][1].get_xlabel() == "Easting [US survey foot]"
+        assert axs[1][1].get_ylabel() == ""
 
 
 class TestTilesPlotting:

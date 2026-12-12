@@ -14,7 +14,7 @@ from shapely.geometry import mapping, shape
 from shapely.geometry.base import BaseGeometry
 
 import geopandas
-from geopandas.array import GeometryArray, GeometryDtype, from_shapely, to_wkb, to_wkt
+from geopandas.array import GeometryArray, GeometryDtype, from_shapely
 from geopandas.base import GeoPandasBase, is_geometry_type
 from geopandas.explore import _explore
 from geopandas.geoseries import GeoSeries
@@ -1314,7 +1314,7 @@ properties': {'col1': 'name1'}, 'geometry': {'type': 'Point', 'coordinates': (1.
 
         # Encode all geometry columns to WKB
         for col in df.columns[df.dtypes == "geometry"]:
-            df[col] = to_wkb(df[col].values, hex=hex, **kwargs)
+            df[col] = df[col].values.to_wkb(hex=hex, **kwargs)
 
         return df
 
@@ -1336,7 +1336,7 @@ properties': {'col1': 'name1'}, 'geometry': {'type': 'Point', 'coordinates': (1.
 
         # Encode all geometry columns to WKT
         for col in df.columns[df.dtypes == "geometry"]:
-            df[col] = to_wkt(df[col].values, **kwargs)
+            df[col] = df[col].values.to_wkt(**kwargs)
 
         return df
 
@@ -2493,13 +2493,11 @@ default 'snappy'
         if not isinstance(dtypes, GeometryDtype):
             return super().explode(column, ignore_index=ignore_index, **kwargs)
 
-        exploded_geom = self.geometry.reset_index(drop=True).explode(index_parts=True)
+        exploded_geom = self[column].reset_index(drop=True).explode(index_parts=True)
 
-        df = self.drop(self._geometry_column_name, axis=1).take(
-            exploded_geom.index.droplevel(-1)
-        )
-        df[exploded_geom.name] = exploded_geom.values
-        df = df.set_geometry(self._geometry_column_name).__finalize__(self)
+        df = self.take(exploded_geom.index.droplevel(-1))
+        df[column] = exploded_geom.values
+        df = df.__finalize__(self)
 
         if ignore_index:
             if PANDAS_GE_30:
@@ -2958,39 +2956,39 @@ chicago_w_groceries[chicago_w_groceries["community"] == "UPTOWN"]
 
         >>> df1.overlay(df2, how='union')
            df1_data  df2_data                                           geometry
-        0       1.0       1.0                POLYGON ((2 2, 2 1, 1 1, 1 2, 2 2))
-        1       2.0       1.0                POLYGON ((2 2, 2 3, 3 3, 3 2, 2 2))
-        2       2.0       2.0                POLYGON ((4 4, 4 3, 3 3, 3 4, 4 4))
-        3       1.0       NaN      POLYGON ((2 0, 0 0, 0 2, 1 2, 1 1, 2 1, 2 0))
-        4       2.0       NaN  MULTIPOLYGON (((3 4, 3 3, 2 3, 2 4, 3 4)), ((4...
-        5       NaN       1.0  MULTIPOLYGON (((2 3, 2 2, 1 2, 1 3, 2 3)), ((3...
-        6       NaN       2.0      POLYGON ((3 5, 5 5, 5 3, 4 3, 4 4, 3 4, 3 5))
+        0       1.0       1.0                POLYGON ((1 2, 2 2, 2 1, 1 1, 1 2))
+        1       2.0       1.0                POLYGON ((3 2, 2 2, 2 3, 3 3, 3 2))
+        2       2.0       2.0                POLYGON ((3 4, 4 4, 4 3, 3 3, 3 4))
+        3       1.0       NaN      POLYGON ((2 1, 2 0, 0 0, 0 2, 1 2, 1 1, 2 1))
+        4       2.0       NaN  MULTIPOLYGON (((2 3, 2 4, 3 4, 3 3, 2 3)), ((4...
+        5       NaN       1.0  MULTIPOLYGON (((1 2, 1 3, 2 3, 2 2, 1 2)), ((3...
+        6       NaN       2.0      POLYGON ((3 4, 3 5, 5 5, 5 3, 4 3, 4 4, 3 4))
 
         >>> df1.overlay(df2, how='intersection')
            df1_data  df2_data                             geometry
-        0         1         1  POLYGON ((2 2, 2 1, 1 1, 1 2, 2 2))
-        1         2         1  POLYGON ((2 2, 2 3, 3 3, 3 2, 2 2))
-        2         2         2  POLYGON ((4 4, 4 3, 3 3, 3 4, 4 4))
+        0         1         1  POLYGON ((1 2, 2 2, 2 1, 1 1, 1 2))
+        1         2         1  POLYGON ((3 2, 2 2, 2 3, 3 3, 3 2))
+        2         2         2  POLYGON ((3 4, 4 4, 4 3, 3 3, 3 4))
 
         >>> df1.overlay(df2, how='symmetric_difference')
            df1_data  df2_data                                           geometry
-        0       1.0       NaN      POLYGON ((2 0, 0 0, 0 2, 1 2, 1 1, 2 1, 2 0))
-        1       2.0       NaN  MULTIPOLYGON (((3 4, 3 3, 2 3, 2 4, 3 4)), ((4...
-        2       NaN       1.0  MULTIPOLYGON (((2 3, 2 2, 1 2, 1 3, 2 3)), ((3...
-        3       NaN       2.0      POLYGON ((3 5, 5 5, 5 3, 4 3, 4 4, 3 4, 3 5))
+        0       1.0       NaN      POLYGON ((2 1, 2 0, 0 0, 0 2, 1 2, 1 1, 2 1))
+        1       2.0       NaN  MULTIPOLYGON (((2 3, 2 4, 3 4, 3 3, 2 3)), ((4...
+        2       NaN       1.0  MULTIPOLYGON (((1 2, 1 3, 2 3, 2 2, 1 2)), ((3...
+        3       NaN       2.0      POLYGON ((3 4, 3 5, 5 5, 5 3, 4 3, 4 4, 3 4))
 
         >>> df1.overlay(df2, how='difference')
                                                     geometry  df1_data
-        0      POLYGON ((2 0, 0 0, 0 2, 1 2, 1 1, 2 1, 2 0))         1
-        1  MULTIPOLYGON (((3 4, 3 3, 2 3, 2 4, 3 4)), ((4...         2
+        0      POLYGON ((2 1, 2 0, 0 0, 0 2, 1 2, 1 1, 2 1))         1
+        1  MULTIPOLYGON (((2 3, 2 4, 3 4, 3 3, 2 3)), ((4...         2
 
         >>> df1.overlay(df2, how='identity')
            df1_data  df2_data                                           geometry
-        0         1       1.0                POLYGON ((2 2, 2 1, 1 1, 1 2, 2 2))
-        1         2       1.0                POLYGON ((2 2, 2 3, 3 3, 3 2, 2 2))
-        2         2       2.0                POLYGON ((4 4, 4 3, 3 3, 3 4, 4 4))
-        3         1       NaN      POLYGON ((2 0, 0 0, 0 2, 1 2, 1 1, 2 1, 2 0))
-        4         2       NaN  MULTIPOLYGON (((3 4, 3 3, 2 3, 2 4, 3 4)), ((4...
+        0         1       1.0                POLYGON ((1 2, 2 2, 2 1, 1 1, 1 2))
+        1         2       1.0                POLYGON ((3 2, 2 2, 2 3, 3 3, 3 2))
+        2         2       2.0                POLYGON ((3 4, 4 4, 4 3, 3 3, 3 4))
+        3         1       NaN      POLYGON ((2 1, 2 0, 0 0, 0 2, 1 2, 1 1, 2 1))
+        4         2       NaN  MULTIPOLYGON (((2 3, 2 4, 3 4, 3 3, 2 3)), ((4...
 
         See Also
         --------

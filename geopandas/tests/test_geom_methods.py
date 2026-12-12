@@ -21,12 +21,18 @@ from shapely.geometry.collection import GeometryCollection
 from shapely.ops import unary_union
 
 from geopandas import GeoDataFrame, GeoSeries
-from geopandas._compat import GEOS_GE_312, HAS_PYPROJ
+from geopandas._compat import GEOS_GE_312, GEOS_GE_315, HAS_PYPROJ
+from geopandas._geodesic import geodesic_area, geodesic_length
 from geopandas.base import GeoPandasBase
 
 import pytest
 from geopandas.testing import assert_geodataframe_equal
-from geopandas.tests.util import assert_geoseries_equal, geom_almost_equals, geom_equals
+from geopandas.tests.util import (
+    assert_geoseries_equal,
+    geom_almost_equals,
+    geom_equals,
+    with_option,
+)
 from numpy.testing import assert_array_equal
 from pandas.testing import assert_frame_equal, assert_index_equal, assert_series_equal
 
@@ -552,8 +558,10 @@ class TestGeomMethods:
 
     @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
     def test_area_crs_warn(self):
-        with pytest.warns(UserWarning, match="Geometry is in a geographic CRS"):
+        with pytest.warns(UserWarning, match="Geometry is in a geographic CRS") as rec:
             self.g4.area
+        assert "geopandas.options.geodesic_calculation = True" in str(rec[0].message)
+        assert "GeoPandas 2.0" in str(rec[0].message)
 
     def test_bounds(self):
         # Set columns to get the order right
@@ -668,8 +676,83 @@ class TestGeomMethods:
 
     @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
     def test_length_crs_warn(self):
-        with pytest.warns(UserWarning, match="Geometry is in a geographic CRS"):
+        with pytest.warns(UserWarning, match="Geometry is in a geographic CRS") as rec:
             self.g4.length
+        assert "geopandas.options.geodesic_calculation = True" in str(rec[0].message)
+        assert "GeoPandas 2.0" in str(rec[0].message)
+
+    @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
+    def test_geodesic_area(self):
+        with with_option("geodesic_calculation", True):
+            multi = MultiPolygon([self.sq, self.t3])
+            s = GeoSeries([self.sq, self.nested_squares, multi], crs=4326)
+            expected = Series(geodesic_area(s.array), index=s.index)
+
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                result = s.area
+                result_df = GeoDataFrame(geometry=s).area
+
+            assert_series_equal(result, expected)
+            assert_series_equal(result_df, expected)
+
+    @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
+    def test_geodesic_length(self):
+        with with_option("geodesic_calculation", True):
+            s = GeoSeries(
+                [
+                    self.l1,
+                    MultiLineString([self.l1, self.l2]),
+                    self.sq,
+                    MultiPolygon([self.sq, self.t3]),
+                    self.sq.exterior,
+                ],
+                crs=4326,
+            )
+            expected = Series(geodesic_length(s.array), index=s.index)
+
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                result = s.length
+                result_df = GeoDataFrame(geometry=s).length
+
+            assert_series_equal(result, expected)
+            assert_series_equal(result_df, expected)
+
+    @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
+    @pytest.mark.parametrize("attr", ["area", "length"])
+    @pytest.mark.parametrize("crs", [3857, None])
+    def test_geodesic_option_only_applies_to_geographic_crs(self, attr, crs):
+        s = GeoSeries([self.sq, self.nested_squares, None], crs=crs)
+        planar = getattr(s, attr)
+
+        with with_option("geodesic_calculation", True):
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                result = getattr(s, attr)
+
+            assert_series_equal(result, planar)
+
+    @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
+    @pytest.mark.parametrize("attr", ["area", "length"])
+    def test_geodesic_uses_ellipsoid_of_crs(self, attr):
+        with with_option("geodesic_calculation", True):
+            wgs84 = getattr(GeoSeries([self.sq], crs=4326), attr)[0]
+            sphere = getattr(GeoSeries([self.sq], crs=4047), attr)[0]
+            assert wgs84 != sphere
+
+    @pytest.mark.skipif(not HAS_PYPROJ, reason="pyproj not available")
+    @pytest.mark.parametrize("geodesic", [False, True])
+    def test_crs_warn_other_ops_do_not_mention_geodesic_option(self, geodesic):
+        with with_option("geodesic_calculation", geodesic):
+            for op in (lambda s: s.buffer(1), lambda s: s.centroid):
+                with pytest.warns(
+                    UserWarning, match="Geometry is in a geographic CRS"
+                ) as rec:
+                    op(self.g4)
+                for r in rec:
+                    if "geographic CRS" in str(r.message):
+                        assert "geodesic_calculation" not in str(r.message)
 
     def test_count_coordinates(self):
         expected = Series(np.array([4, 5]), index=self.g1.index)
@@ -1194,6 +1277,9 @@ class TestGeomMethods:
     def test_make_valid_method(self, method, keep_collapsed, expected):
         polygon = Polygon([(0, 0), (1, 1), (1, 2), (1, 1), (0, 0)])
         series = GeoSeries([polygon])
+        if GEOS_GE_315 and method == "linework":
+            # recent GEOS now returns a merged LineString instead of MultiLineString
+            expected = shapely.union_all([expected])
         expected = GeoSeries([expected])
         assert not series.is_valid.all()
         result = series.make_valid(method=method, keep_collapsed=keep_collapsed)
@@ -2142,6 +2228,37 @@ class TestGeomMethods:
         assert test_df.geometry.name == "geom"
         assert test_df.geometry.name == test_df._geometry_column_name
         assert "geometry" in test_df.columns
+        assert_geoseries_equal(
+            test_df["geometry"].reset_index(drop=True), GeoSeries([s[0], s[0], s[1]])
+        )
+
+    def test_explode_non_active_geometry_column(self):
+        # GH3904
+        gdf = GeoDataFrame(
+            {"geom2": GeoSeries([MultiPoint([(0, 0), (1, 1)])])},
+            geometry=[Point(9, 9)],
+        )
+        result = gdf.explode(column="geom2")
+        expected = GeoDataFrame(
+            {
+                "geom2": GeoSeries([Point(0, 0), Point(1, 1)]),
+                "geometry": GeoSeries([Point(9, 9), Point(9, 9)]),
+            }
+        ).set_axis([0, 0])
+        assert result.geometry.name == "geometry"
+        assert_geodataframe_equal(result, expected)
+
+    def test_explode_no_active_geometry_column(self):
+        gdf = GeoDataFrame({"geom2": GeoSeries([MultiPoint([(0, 0), (1, 1)])])})
+        assert gdf._geometry_column_name is None
+        result = gdf.explode(column="geom2")
+        assert isinstance(result, GeoDataFrame)
+        expected = GeoDataFrame(
+            {
+                "geom2": GeoSeries([Point(0, 0), Point(1, 1)]),
+            }
+        ).set_axis([0, 0])
+        assert_frame_equal(result, expected)
 
     def test_get_coordinates(self):
         expected = DataFrame(
@@ -2466,10 +2583,14 @@ class TestGeomMethods:
         line = LineString([(0, 0), (0.5, 0.5), (0, 1)])
         expected = GeoSeries.from_wkt(
             [
-                "GEOMETRYCOLLECTION (MULTILINESTRING ((0 0, 0.5 0.5)),"
-                " MULTILINESTRING EMPTY)",
-                "GEOMETRYCOLLECTION (MULTILINESTRING EMPTY,"
-                " MULTILINESTRING ((0 1, 0.5 0.5)))",
+                (
+                    "GEOMETRYCOLLECTION (MULTILINESTRING ((0 0, 0.5 0.5)),"
+                    " MULTILINESTRING EMPTY)"
+                ),
+                (
+                    "GEOMETRYCOLLECTION (MULTILINESTRING EMPTY,"
+                    " MULTILINESTRING ((0 1, 0.5 0.5)))"
+                ),
             ]
         )
         assert_geoseries_equal(expected, self.crossed_lines.shared_paths(line))
@@ -2484,8 +2605,10 @@ class TestGeomMethods:
         expected = GeoSeries.from_wkt(
             [
                 None,
-                "GEOMETRYCOLLECTION (MULTILINESTRING ((0.5 0.5, 1 0)),"
-                " MULTILINESTRING EMPTY)",
+                (
+                    "GEOMETRYCOLLECTION (MULTILINESTRING ((0.5 0.5, 1 0)),"
+                    " MULTILINESTRING EMPTY)"
+                ),
                 None,
             ]
         )
@@ -2500,10 +2623,14 @@ class TestGeomMethods:
 
         expected = GeoSeries.from_wkt(
             [
-                "GEOMETRYCOLLECTION (MULTILINESTRING ((0 0, 0.5 0.5)),"
-                " MULTILINESTRING ((0.9 0.9, 1 1)))",
-                "GEOMETRYCOLLECTION (MULTILINESTRING ((0 1, 1 0)),"
-                " MULTILINESTRING EMPTY)",
+                (
+                    "GEOMETRYCOLLECTION (MULTILINESTRING ((0 0, 0.5 0.5)),"
+                    " MULTILINESTRING ((0.9 0.9, 1 1)))"
+                ),
+                (
+                    "GEOMETRYCOLLECTION (MULTILINESTRING ((0 1, 1 0)),"
+                    " MULTILINESTRING EMPTY)"
+                ),
             ]
         )
         assert_geoseries_equal(
@@ -2568,8 +2695,10 @@ class TestGeomMethods:
             [
                 "POLYGON ((0 3, 3 3, 3 0, 0 0, 0 3), (2 2, 1 2, 1 1, 2 2))",
                 "POLYGON ((13 8, 10 7, 12 10, 13 8))",
-                "POLYGON ((2 9, 8 12, 8 19, 16 16, 18 4, 4 2, 2 9), "
-                "(8 6, 15 8, 12 13, 8 6))",
+                (
+                    "POLYGON ((2 9, 8 12, 8 19, 16 16, 18 4, 4 2, 2 9), "
+                    "(8 6, 15 8, 12 13, 8 6))"
+                ),
             ],
             crs=4326,
             name="polygons",
@@ -2592,18 +2721,25 @@ class TestGeomMethods:
             crs=4326,
             name="polygons",
         )
-        assert_geoseries_equal(noded, s2.build_area(node=True), check_less_precise=True)
+        assert_geoseries_equal(
+            noded, s2.build_area(node=True), check_less_precise=True, normalize=True
+        )
 
         non_noded = GeoSeries.from_wkt(
             [
-                "POLYGON ((0 15, 12 15, 12 13, 15 8, 12 7.142857, 12 0, 0 0, 0 15), "
-                "(12 7.666667, 13 8, 12 10, 12 7.666667))"
+                (
+                    "POLYGON((0 15, 12 15, 12 13, 15 8, 12 7.142857, 12 0, 0 0, 0 15),"
+                    "(12 7.666667, 13 8, 12 10, 12 7.666667))"
+                )
             ],
             crs=4326,
             name="polygons",
         )
         assert_geoseries_equal(
-            non_noded, s2.build_area(node=False), check_less_precise=True
+            non_noded,
+            s2.build_area(node=False),
+            check_less_precise=True,
+            normalize=True,
         )
 
     @pytest.mark.skipif(
