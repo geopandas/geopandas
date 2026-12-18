@@ -22,8 +22,6 @@ from geopandas.array import (
     from_wkb,
     from_wkt,
     points_from_xy,
-    to_wkb,
-    to_wkt,
 )
 
 import pytest
@@ -184,19 +182,19 @@ def test_from_wkb_on_invalid():
 
 def test_to_wkb():
     P = from_shapely(points_no_missing)
-    res = to_wkb(P)
+    res = P.to_wkb()
     exp = np.array([p.wkb for p in points_no_missing], dtype=object)
     assert isinstance(res, np.ndarray)
     np.testing.assert_array_equal(res, exp)
 
-    res = to_wkb(P, hex=True)
+    res = P.to_wkb(hex=True)
     exp = np.array([p.wkb_hex for p in points_no_missing], dtype=object)
     assert isinstance(res, np.ndarray)
     np.testing.assert_array_equal(res, exp)
 
     # missing values
     a = from_shapely([None, points_no_missing[0]])
-    res = to_wkb(a)
+    res = a.to_wkb()
     assert res[0] is None
 
 
@@ -257,14 +255,14 @@ def test_from_wkt_on_invalid():
 
 def test_to_wkt():
     P = from_shapely(points_no_missing)
-    res = to_wkt(P, rounding_precision=-1)
+    res = P.to_wkt(rounding_precision=-1)
     exp = np.array([p.wkt for p in points_no_missing], dtype=object)
     assert isinstance(res, np.ndarray)
     np.testing.assert_array_equal(res, exp)
 
     # missing values
     a = from_shapely([None, points_no_missing[0]])
-    res = to_wkt(a)
+    res = a.to_wkt()
     assert res[0] is None
 
 
