@@ -750,7 +750,7 @@ def plot_dataframe(
         ``pd.Index`` to be plotted. If ``np.array``, ``pd.Series``, or ``pd.Index`` are
         used then it must have same length as GeoDataFrame. Values are used to color the
         plot. Ignored if ``color`` is also set.
-    kind: str
+    kind : str
         The kind of plots to produce. The default is to create a map (``"geo"``). Other
         supported kinds of plots from pandas:
 

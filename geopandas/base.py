@@ -1583,6 +1583,9 @@ GeometryCollection
         """Return a ``LineString`` or ``MultiLineString`` geometry at a
         distance from the object on its right or its left side.
 
+        See http://shapely.readthedocs.io/en/latest/manual.html#object.offset_curve
+        for details.
+
         Parameters
         ----------
         distance : float | array-like
@@ -1599,9 +1602,6 @@ GeometryCollection
         mitre_limit : float (optional, default 5.0)
             Crops of 'mitre'-style joins if the point is displaced from the
             buffered vertex by more than this limit.
-
-        See http://shapely.readthedocs.io/en/latest/manual.html#object.offset_curve
-        for details.
 
         Examples
         --------
@@ -4903,13 +4903,13 @@ GeometryCollection
 
         Parameters
         ----------
-        xmin: float
+        xmin : float
             Minimum x value of the rectangle
-        ymin: float
+        ymin : float
             Minimum y value of the rectangle
-        xmax: float
+        xmax : float
             Maximum x value of the rectangle
-        ymax: float
+        ymax : float
             Maximum y value of the rectangle
 
         Returns
@@ -5507,7 +5507,7 @@ GeometryCollection
             as the coordinate reference system of the GeoSeries.
             For example, using `tolerance=100` in a projected CRS with meters
             as units means a distance of 100 meters in reality.
-        preserve_topology: bool (default True)
+        preserve_topology : bool (default True)
             False uses a quicker algorithm, but may produce self-intersecting
             or otherwise invalid geometries.
 
@@ -5578,7 +5578,7 @@ GeometryCollection
             as the coordinate reference system of the GeoSeries.
             For example, using `tolerance=100` in a projected CRS with meters
             as units means a distance of 100 meters in reality.
-        simplify_boundary: bool (default True)
+        simplify_boundary : bool (default True)
             By default (True), simplifies both internal edges of the coverage as well
             as its boundary. If set to False, only simplifies internal edges.
 
@@ -5984,7 +5984,7 @@ GeometryCollection
 
         Parameters
         ----------
-        matrix: List or tuple
+        matrix : List or tuple
             6 or 12 items for 2D or 3D transformations respectively.
 
             For 2D affine transformations,
