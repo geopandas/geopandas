@@ -319,3 +319,11 @@ the spatial information.
     version is used when writing files, but older versions can be specified using
     the ``schema_version`` keyword. GeoPandas supports reading files
     encoded using any GeoParquet version.
+
+Pickle
+------
+
+A :class:`GeoSeries` or :class:`GeoDataFrame` can be saved with :mod:`pickle`
+or ``to_pickle``. Geometries are stored as Well-Known Binary (WKB), which has
+no ``LinearRing`` type. As a result, a ``LinearRing`` is loaded back as a
+``LineString`` with the same coordinates.
