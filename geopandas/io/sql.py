@@ -350,6 +350,7 @@ def _write_postgis(
     index_label=None,
     chunksize=None,
     dtype=None,
+    method=None,
 ):
     """
     Upload GeoDataFrame into PostGIS database.
@@ -385,6 +386,17 @@ def _write_postgis(
         Specifying the datatype for columns.
         The keys should be the column names and the values
         should be the SQLAlchemy types.
+    method : {None, 'multi', callable}, default None
+        Controls the SQL insertion clause used:
+
+        - None: Use PostgreSQL ``COPY``. This is fast, but empty strings are
+          written as NULL.
+        - 'multi': Pass multiple values in a single ``INSERT`` clause. This
+          preserves empty strings. Combine with ``chunksize`` for larger
+          DataFrames, as the number of parameters per statement is limited.
+        - callable with signature ``(pd_table, conn, keys, data_iter)``.
+
+        See the ``method`` parameter of :meth:`pandas.DataFrame.to_sql` for details.
 
     Examples
     --------
@@ -421,6 +433,11 @@ def _write_postgis(
     # Convert geometries to EWKB
     gdf = _convert_to_ewkb(gdf, geom_name, srid)
 
+    if method is not None:
+        # COPY writes other geometry columns as WKT, do the same for other methods
+        for col in gdf.columns[gdf.dtypes == "geometry"]:
+            gdf[col] = shapely.to_wkt(gdf[col].values._data, rounding_precision=-1)
+
     if schema is not None:
         schema_name = schema
     else:
@@ -456,7 +473,7 @@ def _write_postgis(
             index_label=index_label,
             chunksize=chunksize,
             dtype=dtype,
-            method=_psql_insert_copy,
+            method=_psql_insert_copy if method is None else method,
         )
 
 
