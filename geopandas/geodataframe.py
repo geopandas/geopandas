@@ -1010,7 +1010,7 @@ class GeoDataFrame(GeoPandasBase, DataFrame):
             Whether to retain the index of the GeoDataFrame as the id property
             in the generated GeoJSON. Default is False, but may want True
             if the index is just arbitrary row numbers.
-        to_wgs84: bool, optional, default: False
+        to_wgs84 : bool, optional, default: False
             If the CRS is set on the active geometry column it is exported as
             WGS84 (EPSG:4326) to meet the `2016 GeoJSON specification
             <https://tools.ietf.org/html/rfc7946>`_.
@@ -2013,7 +2013,7 @@ default 'snappy'
     #
     # Implement pandas methods
     #
-    @doc(pd.DataFrame)
+    @doc(pd.DataFrame.copy)
     def copy(self, deep: bool = True) -> GeoDataFrame:
         copied = super().copy(deep=deep)
         if type(copied) is pd.DataFrame:
@@ -2021,7 +2021,7 @@ default 'snappy'
             copied._geometry_column_name = self._geometry_column_name
         return copied
 
-    @doc(pd.DataFrame)
+    @doc(pd.DataFrame.apply)
     def apply(
         self,
         func,
@@ -2519,14 +2519,14 @@ default 'snappy'
             Name of the target table.
         con : sqlalchemy.engine.Connection or sqlalchemy.engine.Engine
             Active connection to the PostGIS database.
+        schema : string, optional
+            Specify the schema. If None, use default schema: 'public'.
         if_exists : {'fail', 'replace', 'append'}, default 'fail'
             How to behave if the table already exists:
 
             - fail: Raise a ValueError.
             - replace: Drop the table before inserting new values.
             - append: Insert new values to the existing table.
-        schema : string, optional
-            Specify the schema. If None, use default schema: 'public'.
         index : bool, default False
             Write DataFrame index as a column.
             Uses *index_label* as the column name in the table.
@@ -2916,7 +2916,7 @@ chicago_w_groceries[chicago_w_groceries["community"] == "UPTOWN"]
 
         Returns
         -------
-        df : GeoDataFrame
+        GeoDataFrame
             GeoDataFrame with new set of polygons and attributes
             resulting from the overlay
 

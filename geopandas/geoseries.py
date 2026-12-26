@@ -230,7 +230,7 @@ class GeoSeries(GeoPandasBase, Series):
             self.crs = crs
 
     @GeoPandasBase.crs.setter
-    def crs(self, value):
+    def crs(self, value):  # noqa: D102
         if self.crs is not None:
             warnings.warn(
                 "Overriding the CRS of a GeoSeries that already has CRS. "
@@ -242,7 +242,7 @@ class GeoSeries(GeoPandasBase, Series):
         self.geometry.values.crs = value
 
     @property
-    def geometry(self) -> GeoSeries:
+    def geometry(self) -> GeoSeries:  # noqa: D102
         return self
 
     @property
@@ -792,15 +792,15 @@ class GeoSeries(GeoPandasBase, Series):
     def __getitem__(self, key):
         return self._wrapped_pandas_method("__getitem__", key)
 
-    @doc(pd.Series)
+    @doc(pd.Series.sort_index)
     def sort_index(self, *args, **kwargs):
         return self._wrapped_pandas_method("sort_index", *args, **kwargs)
 
-    @doc(pd.Series)
+    @doc(pd.Series.take)
     def take(self, *args, **kwargs):
         return self._wrapped_pandas_method("take", *args, **kwargs)
 
-    @doc(pd.Series)
+    @doc(pd.Series.apply)
     def apply(self, func, convert_dtype: bool | None = None, args=(), **kwargs):
         if convert_dtype is not None:
             kwargs["convert_dtype"] = convert_dtype
@@ -1322,7 +1322,7 @@ class GeoSeries(GeoPandasBase, Series):
             Whether to retain the index of the GeoSeries as the id property
             in the generated GeoJSON. Default is False, but may want True
             if the index is just arbitrary row numbers.
-        to_wgs84: bool, optional, default: False
+        to_wgs84 : bool, optional, default: False
             If the CRS is set on the active geometry column it is exported as
             WGS84 (EPSG:4326) to meet the `2016 GeoJSON specification
             <https://tools.ietf.org/html/rfc7946>`_.

@@ -159,7 +159,7 @@ def connection_spatialite():
     must be available on the system as a SQLite module.
     Packages available on Anaconda meet requirements.
 
-    Exceptions
+    Raises
     ----------
     ``AttributeError`` on missing support for loadable SQLite extensions
     ``sqlite3.OperationalError`` on missing SpatiaLite

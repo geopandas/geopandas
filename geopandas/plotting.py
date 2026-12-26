@@ -453,7 +453,7 @@ def _plot_point_collection(
 
     Returns
     -------
-    collection : matplotlib.collections.Collection that was plotted
+    matplotlib.collections.Collection that was plotted
     """
     geoms, multiindex = shapely.get_parts(geoms.values, return_index=True)
 
@@ -572,7 +572,7 @@ def plot_series(
 
     Returns
     -------
-    ax : matplotlib axes instance
+    matplotlib axes instance
     """  # noqa: E501
     try:
         import matplotlib  # noqa: F401
@@ -890,7 +890,7 @@ def plot_dataframe(
 
     Returns
     -------
-    ax : matplotlib axes instance
+    matplotlib axes instance
 
     Examples
     --------
@@ -1431,9 +1431,11 @@ def _set_axis_labels(ax, crs, add_labels=False):
 
 @doc(plot_dataframe)
 class GeoplotAccessor(PlotAccessor):
+    """GeoDataFrame extended plotting accessor for spatial data."""
+
     _pandas_kinds = PlotAccessor._all_kinds
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, *args, **kwargs):  # noqa: D102
         data = self._parent.copy()
         kind = kwargs.pop("kind", "geo")
         if kind == "geo":
@@ -1445,5 +1447,5 @@ class GeoplotAccessor(PlotAccessor):
             # raise error
             raise ValueError(f"{kind} is not a valid plot kind")
 
-    def geo(self, *args, **kwargs):
+    def geo(self, *args, **kwargs):  # noqa: D102
         return self(kind="geo", *args, **kwargs)  # noqa: B026

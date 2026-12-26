@@ -12,3 +12,9 @@ repos:
           name: sort imports with ruff
           args: [--select, I, --fix]
         - id: ruff-check
+
+
+    - repo: https://github.com/numpy/numpydoc
+      rev: "v1.11.0"
+      hooks:
+        - id: numpydoc-validation

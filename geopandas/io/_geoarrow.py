@@ -34,8 +34,8 @@ class ArrowTable:
 
     .. _Arrow PyCapsule Protocol: https://arrow.apache.org/docs/format/CDataInterface/PyCapsuleInterface.html
 
-    Example
-    -------
+    Examples
+    --------
     >>> import pyarrow as pa
     >>> pa.table(gdf.to_arrow())  # doctest: +SKIP
 
@@ -58,8 +58,8 @@ class GeoArrowArray:
 
     .. _Arrow PyCapsule Protocol: https://arrow.apache.org/docs/format/CDataInterface/PyCapsuleInterface.html
 
-    Example
-    -------
+    Examples
+    --------
     >>> import pyarrow as pa
     >>> pa.array(ser.to_arrow())  # doctest: +SKIP
 

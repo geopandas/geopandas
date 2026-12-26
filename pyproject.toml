@@ -192,10 +192,6 @@ ignore = [
     ### Additional checks that don't pass yet
     # Missing docstring in public module
     "D100",
-    # Missing docstring in public class
-    "D101",
-    # Missing docstring in public method
-    "D102",
     # Missing docstring in public function
     "D103",
     # Missing docstring in public package
@@ -228,6 +224,8 @@ allowed-confusables = ["−"]
 "geopandas/conftest.py" = ["D"]
 # the order of imports in __init__ is a bit tricky, so keep manual
 "geopandas/__init__.py" = ["F401", "I"]
+# permit undocumented methods in array.py
+"geopandas/array.py" = ["D102"]
 
 [tool.ruff.lint.isort]
 extra-standard-library = ["packaging"]
@@ -248,6 +246,7 @@ section-order = [
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
+ignore-decorators = ["geopandas._decorator.doc"]
 
 [tool.ruff.lint.pylint]
 allow-dunder-method-names = [
@@ -259,3 +258,39 @@ allow-dunder-method-names = [
     "__finalize__",
     "__geo_interface__",
 ]
+
+[tool.numpydoc_validation]
+checks = [
+    "all",
+    # after "all", remaining entries are removed rules
+
+    # disabled, covered by ruff
+    "GL08", # object has no docstring
+    # disabled due to kwargs instead of **kwargs - to enable
+    "PR02", # unknown parameters
+    "PR04", # parameter missing type
+    # disabled to be enabled in a follow-up
+    "GL02", # formatting - closing quotes
+    "GL03", # formatting - double line break
+    "GL07", # formatting - sections in the wrong order in docstring
+    "PR01", # parameter not documented
+    "PR07", # parameter missing description
+    # disabled because we do not conform to lint convention
+    "SS05", # starting with infinitive verb
+    "SS06", # summary should fit on a single line
+    "ES01", # extended summary not found
+    "PR06", # str vs string, bool vs bool
+    "PR08", # description should start with a capital
+    "PR09", # description should finish with full stop
+    "RT01", # return value section not found
+    "RT03", # return value has no description
+    "RT04", # return value should start with a capital
+    "RT05", # return value should finish with a full stop
+    "SA01", # see also section not found
+    "SA02", # see also section should start find with a full stop
+    "SA03", # see also section should start with a capital
+    "SA04", # see also item has no descritpion
+    "EX01", # examples section not found
+
+]
+exclude_files = ['.*[/\\]tests[/\\]', '.*conftest\.py$']

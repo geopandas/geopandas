@@ -75,7 +75,7 @@ def reverse_geocode(points, provider=None, **kwargs):
 
     Parameters
     ----------
-    points : list or Series of Shapely Point objects.
+    points : list or Series of Shapely Point objects
         x coordinate is longitude
         y coordinate is latitude
     provider : str or geopy.geocoder (opt)
