@@ -424,10 +424,21 @@ class GeoDataFrame(GeoPandasBase, DataFrame):
             except KeyError:
                 raise ValueError(f"Unknown column {col}")
             if isinstance(level, DataFrame):
-                raise ValueError(
-                    "GeoDataFrame does not support setting the geometry column where "
-                    "the column name is shared by multiple columns."
-                )
+                # MultiIndexed frame might return single-column Dataframe
+                if level.shape[1] == 1:
+                    col = (
+                        col,
+                        *[
+                            level.columns.get_level_values(i)[0]
+                            for i in range(level.columns.nlevels)
+                        ],
+                    )
+                    level = level.iloc[:, 0]
+                else:
+                    raise ValueError(
+                        "GeoDataFrame does not support setting the geometry column "
+                        "where the column name is shared by multiple columns."
+                    )
 
             given_colname_drop_msg = (
                 "The `drop` keyword argument is deprecated and in future the only "
