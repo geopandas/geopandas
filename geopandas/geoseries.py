@@ -426,7 +426,7 @@ class GeoSeries(GeoPandasBase, Series):
             accepted by
             :meth:`pyproj.CRS.from_user_input() <pyproj.crs.CRS.from_user_input>`,
             such as an authority string (eg "EPSG:4326") or a WKT string.
-        on_invalid: {"raise", "warn", "ignore"}, default "raise"
+        on_invalid : {"raise", "warn", "ignore"}, default "raise"
             - raise: an exception will be raised if a WKB input geometry is invalid.
             - warn: a warning will be raised and invalid WKB geometries will be returned
               as None.

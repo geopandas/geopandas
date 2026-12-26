@@ -151,7 +151,7 @@ def _explore(
     marker_type : str, folium.Circle, folium.CircleMarker, folium.Marker (default None)
         Allowed string options are ('marker', 'circle', 'circle_marker'). Defaults to
         folium.CircleMarker.
-    marker_kwds: dict (default {})
+    marker_kwds : dict (default {})
         Additional keywords to be passed to the selected ``marker_type``, e.g.:
 
         radius : float (default 2 for ``circle_marker`` and 50 for ``circle``))
@@ -958,7 +958,7 @@ def _explore_geoseries(
     marker_type : str, folium.Circle, folium.CircleMarker, folium.Marker (default None)
         Allowed string options are ('marker', 'circle', 'circle_marker'). Defaults to
         folium.Marker.
-    marker_kwds: dict (default {})
+    marker_kwds : dict (default {})
         Additional keywords to be passed to the selected ``marker_type``, e.g.:
 
         radius : float
