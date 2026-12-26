@@ -11,6 +11,12 @@ New features and improvements:
   geodesic computation when needed. In GeoPandas 2.0, geodesic calculations will 
   be enabled by default (#3615).
 
+Bug fixes:
+
+- Writing a GeoDataFrame without a geometry column to Parquet/Feather no longer
+  writes invalid geo metadata with a null primary column; it now warns and writes
+  a plain Parquet/Feather file instead (#3137).
+
 ## Version 1.2.1 (December 2, 2026)
 
 Change to a new feature in 1.2.0:

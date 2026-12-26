@@ -292,6 +292,12 @@ def test_validate_geo_metadata_valid():
             {"primary_column": "foo", "columns": [], "version": "<version>"},
             "'columns' in 'geo' metadata must be a dict",
         ),
+        # null primary_column with no geometry columns (written by older
+        # geopandas for a GeoDataFrame without a geometry column):
+        (
+            {"primary_column": None, "columns": {}, "version": "<version>"},
+            "No geometry columns are included in the columns read",
+        ),
         # missing "encoding" for column
         (
             {"primary_column": "foo", "columns": {"foo": {}}, "version": "<version>"},
@@ -730,10 +736,32 @@ def test_missing_crs(tmpdir, file_format, naturalearth_lowres):
 def test_default_geo_col_writes(tmp_path):
     # edge case geo col name None writes successfully
     df = GeoDataFrame({"a": [1, 2]})
-    df.to_parquet(tmp_path / "test.pq")
+    with pytest.warns(UserWarning, match="no geometry column"):
+        df.to_parquet(tmp_path / "test.pq")
     # cannot be round tripped as gdf due to invalid geom col
     pq_df = pd_read_parquet(tmp_path / "test.pq")
     assert_frame_equal(df, pq_df)
+
+
+@pytest.mark.parametrize(
+    "df", [GeoDataFrame(), GeoDataFrame({"a": [1, 2]})], ids=["empty", "no-geometry"]
+)
+def test_write_no_geometry_column(tmpdir, file_format, df):
+    # https://github.com/geopandas/geopandas/issues/3137
+    # Without a geometry column, no (invalid) geo metadata with a null
+    # primary_column should be written.
+    reader, writer = file_format
+    filename = os.path.join(str(tmpdir), "test.pq")
+
+    with pytest.warns(UserWarning, match="no geometry column"):
+        writer(df, filename)
+
+    # The file is plain Parquet/Feather, so reading it as GeoParquet
+    # raises the same clear error as for a pandas-written file.
+    with pytest.raises(
+        ValueError, match="Missing geo metadata in Parquet/Feather file"
+    ):
+        reader(filename)
 
 
 def test_fsspec_url(naturalearth_lowres):
@@ -1641,9 +1669,10 @@ def test_non_geo_parquet_read_with_proper_error(tmp_path):
     # a geometry column (but with the other metadata)
     gdf.__class__ = GeoDataFrame
 
-    gdf.to_parquet(tmp_path / "test_no_geometry.parquet")
+    with pytest.warns(UserWarning, match="no geometry column"):
+        gdf.to_parquet(tmp_path / "test_no_geometry.parquet")
     with pytest.raises(
-        ValueError, match="No geometry columns are included in the columns read"
+        ValueError, match="Missing geo metadata in Parquet/Feather file"
     ):
         geopandas.read_parquet(tmp_path / "test_no_geometry.parquet")
 
