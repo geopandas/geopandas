@@ -101,6 +101,82 @@ Re-projecting is the process of changing the representation of locations from on
     ax.set_title("NAD 1983 Albers contiguous USA");
 
 
+Measuring area and length
+-------------------------
+
+:attr:`GeoSeries.area` and :attr:`GeoSeries.length` are computed in the units of
+the CRS. For data in a geographic CRS such as EPSG:4326, those units are degrees,
+so the results are in "square degrees" and "degrees". A degree of longitude
+covers less ground the farther you are from the equator, so these values do not
+correspond to a real area or distance, and GeoPandas raises a warning.
+
+The example below uses three 1 x 1 degree squares at different latitudes:
+
+.. ipython:: python
+    :okwarning:
+
+    from shapely.geometry import box
+
+    squares = geopandas.GeoDataFrame(
+        {"name": ["Equator", "47N", "70N"]},
+        geometry=[box(0, 0, 1, 1), box(-122.5, 47, -121.5, 48), box(20, 70, 21, 71)],
+        crs="EPSG:4326",
+    )
+    squares.area
+
+All three report an area of 1, although the square at 70N covers about a third
+of the ground of the square at the equator. There are two ways to get
+meaningful results.
+
+Planar: re-project first
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Re-project the data to a projected CRS suited to the measurement, then measure
+in its units (usually meters). For area, use an equal-area projection:
+
+.. ipython:: python
+
+    squares.to_crs("ESRI:54034").area / 1e6  # World Cylindrical Equal Area, km2
+
+For lengths and areas in a limited region, a local projection such as the
+appropriate UTM zone or a national or state grid usually gives the most accurate
+results. Not every projection preserves area or distance. Web Mercator
+(EPSG:3857), common in web maps, enlarges areas away from the equator by roughly
+a factor of 9 at 70 degrees latitude, and should not be used for measurement:
+
+.. ipython:: python
+
+    squares.to_crs("EPSG:3857").area / 1e6
+
+Geodesic: measure on the ellipsoid
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Alternatively, enable geodesic calculations. When
+``geopandas.options.geodesic_calculation`` is ``True`` and the CRS is
+geographic, :attr:`~GeoSeries.area` and :attr:`~GeoSeries.length` are computed on
+the ellipsoid of the CRS and returned in square meters and meters, with no need
+to choose a projection:
+
+.. ipython:: python
+
+    geopandas.options.geodesic_calculation = True
+    squares.area / 1e6
+    @suppress
+    geopandas.options.geodesic_calculation = False
+
+The results agree closely with the equal-area projection above. Data in a
+projected CRS are not affected by this option and are still measured in the
+units of the CRS. Geodesic calculations treat each edge of a geometry as the
+shortest path on the ellipsoid between its vertices, so for very long edges the
+result can differ slightly from a planar result in which edges are straight in
+the projection.
+
+.. note::
+
+    Geodesic calculation is currently opt-in and set to ``False`` by default.
+    It is planned to become the default in GeoPandas 2.0.
+
+
 Projection for multiple geometry columns
 ----------------------------------------
 
