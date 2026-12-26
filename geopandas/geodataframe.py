@@ -2014,7 +2014,7 @@ default 'snappy'
     # Implement pandas methods
     #
     @doc(pd.DataFrame)
-    def copy(self, deep: bool = True) -> GeoDataFrame:
+    def copy(self, deep: bool = True) -> GeoDataFrame:  # noqa: D102
         copied = super().copy(deep=deep)
         if type(copied) is pd.DataFrame:
             copied.__class__ = type(self)
@@ -2022,7 +2022,7 @@ default 'snappy'
         return copied
 
     @doc(pd.DataFrame)
-    def apply(
+    def apply(  # noqa: D102
         self,
         func,
         axis=0,
@@ -2562,7 +2562,7 @@ default 'snappy'
     plot = Accessor("plot", geopandas.plotting.GeoplotAccessor)
 
     @doc(_explore)
-    def explore(self, *args, **kwargs) -> folium.Map:
+    def explore(self, *args, **kwargs) -> folium.Map:  # noqa: D102
         return _explore(self, *args, **kwargs)
 
     def sjoin(

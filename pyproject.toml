@@ -194,8 +194,8 @@ ignore = [
     "D100",
     # Missing docstring in public class
     "D101",
-    # Missing docstring in public method
-    "D102",
+#    # Missing docstring in public method
+#    "D102",
     # Missing docstring in public function
     "D103",
     # Missing docstring in public package
@@ -228,6 +228,8 @@ allowed-confusables = ["−"]
 "geopandas/conftest.py" = ["D"]
 # the order of imports in __init__ is a bit tricky, so keep manual
 "geopandas/__init__.py" = ["F401", "I"]
+# permit undocumented methods in array.py
+"geopandas/array.py" = ["D102"]
 
 [tool.ruff.lint.isort]
 extra-standard-library = ["packaging"]
@@ -283,5 +285,9 @@ allow-dunder-method-names = [
 #]
 
 [tool.numpydoc_validation]
-checks = ["GL01", "GL05", "GL06", "PR10"]
-# exclude_files = ['.*[/\\]tests[/\\]', '.*conftest\.py$']
+checks = [
+    "GL01", "GL05", "GL06",
+    # "GL08", use Ruff, D101, D102, D103 instead, better for private methods
+    "PR10"
+]
+exclude_files = ['.*[/\\]tests[/\\]', '.*conftest\.py$']

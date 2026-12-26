@@ -1433,7 +1433,7 @@ def _set_axis_labels(ax, crs, add_labels=False):
 class GeoplotAccessor(PlotAccessor):
     _pandas_kinds = PlotAccessor._all_kinds
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, *args, **kwargs):  # noqa: D102
         data = self._parent.copy()
         kind = kwargs.pop("kind", "geo")
         if kind == "geo":
@@ -1445,5 +1445,5 @@ class GeoplotAccessor(PlotAccessor):
             # raise error
             raise ValueError(f"{kind} is not a valid plot kind")
 
-    def geo(self, *args, **kwargs):
+    def geo(self, *args, **kwargs):  # noqa: D102
         return self(kind="geo", *args, **kwargs)  # noqa: B026

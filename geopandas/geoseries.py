@@ -230,7 +230,7 @@ class GeoSeries(GeoPandasBase, Series):
             self.crs = crs
 
     @GeoPandasBase.crs.setter
-    def crs(self, value):
+    def crs(self, value):  # noqa: D102
         if self.crs is not None:
             warnings.warn(
                 "Overriding the CRS of a GeoSeries that already has CRS. "
@@ -242,7 +242,7 @@ class GeoSeries(GeoPandasBase, Series):
         self.geometry.values.crs = value
 
     @property
-    def geometry(self) -> GeoSeries:
+    def geometry(self) -> GeoSeries:  # noqa: D102
         return self
 
     @property
@@ -793,15 +793,15 @@ class GeoSeries(GeoPandasBase, Series):
         return self._wrapped_pandas_method("__getitem__", key)
 
     @doc(pd.Series)
-    def sort_index(self, *args, **kwargs):
+    def sort_index(self, *args, **kwargs):  # noqa: D102
         return self._wrapped_pandas_method("sort_index", *args, **kwargs)
 
     @doc(pd.Series)
-    def take(self, *args, **kwargs):
+    def take(self, *args, **kwargs):  # noqa: D102
         return self._wrapped_pandas_method("take", *args, **kwargs)
 
     @doc(pd.Series)
-    def apply(self, func, convert_dtype: bool | None = None, args=(), **kwargs):
+    def apply(self, func, convert_dtype: bool | None = None, args=(), **kwargs):  # noqa: D102
         if convert_dtype is not None:
             kwargs["convert_dtype"] = convert_dtype
 
@@ -1004,7 +1004,7 @@ class GeoSeries(GeoPandasBase, Series):
             return False
 
     @doc(plot_series)
-    def plot(self, *args, **kwargs):
+    def plot(self, *args, **kwargs):  # noqa: D102
         return plot_series(self, *args, **kwargs)
 
     @doc(_explore_geoseries)
