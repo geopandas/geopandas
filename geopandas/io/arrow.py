@@ -289,6 +289,16 @@ def _validate_geo_metadata(metadata):
             "'geo' metadata in Parquet/Feather file is missing required key: 'version'"
         )
 
+    # Files written by older geopandas versions for a GeoDataFrame without
+    # a geometry column contain a null primary_column and no geometry
+    # columns. Report that clearly instead of as a missing required key.
+    if metadata.get("primary_column") is None and metadata.get("columns") == {}:
+        raise ValueError(
+            "No geometry columns are included in the columns read from "
+            "the Parquet/Feather file. To read this file without geometry "
+            "columns, use pandas.read_parquet/read_feather() instead."
+        )
+
     required_keys = ("primary_column", "columns")
     for key in required_keys:
         if metadata.get(key, None) is None:
@@ -449,7 +459,21 @@ def _geopandas_to_arrow(
     # Store geopandas specific file-level metadata
     # This must be done AFTER creating the table or it is not persisted
     metadata = table.schema.metadata
-    metadata.update({b"geo": _encode_metadata(geo_metadata)})
+    if geo_metadata["columns"]:
+        metadata.update({b"geo": _encode_metadata(geo_metadata)})
+    else:
+        # Without a geometry column there is no primary geometry column,
+        # so the file cannot be valid GeoParquet/GeoFeather. Writing geo
+        # metadata with a null primary_column would produce a file that
+        # geopandas itself cannot read back, so write a plain
+        # Parquet/Feather file instead and warn about it.
+        warnings.warn(
+            "GeoDataFrame has no geometry column, so the file is written "
+            "without geo metadata and will not be valid GeoParquet/GeoFeather. "
+            "Use pandas.read_parquet/read_feather() to read it back.",
+            UserWarning,
+            stacklevel=3,
+        )
 
     # Store attributes in metadata if exists
     if df.attrs:
