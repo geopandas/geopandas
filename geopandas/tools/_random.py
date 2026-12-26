@@ -13,7 +13,6 @@ from geopandas.array import (
 
 def uniform(geom, size, rng=None):
     """
-
     Sample uniformly at random from a geometry.
 
     For polygons, this samples uniformly within the area of the polygon. For lines,

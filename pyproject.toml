@@ -283,4 +283,5 @@ allow-dunder-method-names = [
 #]
 
 [tool.numpydoc_validation]
-checks = ["PR10"]
+checks = ["GL01", "GL05", "GL06", "PR10"]
+# exclude_files = ['.*[/\\]tests[/\\]', '.*conftest\.py$']
