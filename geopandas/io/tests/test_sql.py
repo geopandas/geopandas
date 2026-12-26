@@ -19,6 +19,7 @@ from geopandas.io.sql import _get_conn as get_conn
 from geopandas.io.sql import _write_postgis as write_postgis
 
 import pytest
+from geopandas.testing import assert_geodataframe_equal, assert_geoseries_equal
 from geopandas.tests.util import (
     create_postgis,
     create_spatialite,
@@ -176,6 +177,11 @@ def connection_spatialite():
 
     yield con
     con.close()
+
+
+def _insert_rows(pd_table, conn, keys, data_iter):
+    """Insert with plain INSERT statements, to test the ``method`` keyword."""
+    conn.execute(pd_table.table.insert(), [dict(zip(keys, row)) for row in data_iter])
 
 
 def drop_table_if_exists(conn_or_engine, table):
@@ -690,6 +696,68 @@ class TestIO:
         assert res[0][0].upper() == "LINESTRING"
         assert res[1][0].upper() == "MULTILINESTRING"
         assert res[2][0].upper() == "POINT"
+
+    @pytest.mark.parametrize("method", ["multi", _insert_rows])
+    @pytest.mark.parametrize("engine_postgis", POSTGIS_DRIVERS, indirect=True)
+    def test_write_postgis_method_empty_string(self, engine_postgis, method):
+        """
+        Tests that empty strings are not written as NULL with a custom method (#2588).
+        """
+        from shapely.geometry import Point
+
+        engine = engine_postgis
+
+        table = "empty_string_tests"
+        df = GeoDataFrame(
+            {"comment": ["", "a", None]},
+            geometry=[Point(0, 0), Point(1, 1), None],
+            crs="epsg:4326",
+        )
+
+        df.to_postgis(table, engine, if_exists="replace", method=method)
+
+        result = read_postgis(
+            text(f"SELECT * FROM {table};"), engine, geom_col="geometry"
+        )
+        assert result["comment"].iloc[:2].tolist() == ["", "a"]
+        assert result["comment"].isna().tolist() == [False, False, True]
+        assert_geoseries_equal(result.geometry, df.geometry)
+
+    @pytest.mark.parametrize("with_dtype", [False, True])
+    @pytest.mark.parametrize("method", ["multi", _insert_rows])
+    @pytest.mark.parametrize("engine_postgis", POSTGIS_DRIVERS, indirect=True)
+    def test_write_postgis_method_multiple_geometry_columns(
+        self, engine_postgis, method, with_dtype
+    ):
+        """
+        Tests that other geometry columns are written the same way as with COPY.
+        """
+        from geoalchemy2 import Geometry
+
+        from shapely.geometry import Point
+
+        engine = engine_postgis
+
+        table = "multiple_geometry_tests"
+        df = GeoDataFrame(
+            {"geom2": geopandas.GeoSeries([Point(0.1, 1 / 3), None], crs="epsg:4326")},
+            geometry=[Point(0, 0), Point(1, 1)],
+            crs="epsg:4326",
+        )
+        df_orig = df.copy()
+
+        results = []
+        for m in [None, method]:
+            dtype = {"geom2": Geometry("POINT", 4326)} if with_dtype else None
+            df.to_postgis(table, engine, if_exists="replace", dtype=dtype, method=m)
+            with engine.connect() as conn:
+                sql = text(f"SELECT geom2::text, geometry::text FROM {table};")
+                results.append(conn.execute(sql).fetchall())
+
+        assert results[0] == results[1]
+        assert results[1][0][0] is not None
+        assert results[1][1][0] is None
+        assert_geodataframe_equal(df, df_orig)
 
     @pytest.mark.parametrize("engine_postgis", POSTGIS_DRIVERS, indirect=True)
     def test_write_postgis_to_different_schema(self, engine_postgis, df_nybb):
