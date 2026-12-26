@@ -184,3 +184,28 @@ def test_geodataframe_multiindex():
     df2 = create_dataframe()
     df2._geometry_column_name = None
     assert_geodataframe_equal(df1, df2)
+
+
+def test_spherical_geometries():
+    spherely = pytest.importorskip("spherely")
+    from geopandas._array_spherical import from_spherely
+
+    arr1 = from_spherely([spherely.create_point(0, 0), spherely.create_point(1, 1)])
+    arr2 = from_spherely([spherely.create_point(0, 0), spherely.create_point(1, 1)])
+    arr3 = from_spherely([spherely.create_point(0, 0), spherely.create_point(2, 2)])
+
+    ser1 = GeoSeries(arr1)
+    ser2 = GeoSeries(arr2)
+    assert_geoseries_equal(ser1, ser2)
+
+    ser3 = GeoSeries(arr3)
+    with pytest.raises(AssertionError):
+        assert_geoseries_equal(ser1, ser3)
+
+    gdf1 = GeoDataFrame({"col": [1, 2], "geometry": ser1})
+    gdf2 = GeoDataFrame({"col": [1, 2], "geometry": ser2})
+    assert_geodataframe_equal(gdf1, gdf2)
+
+    gdf3 = GeoDataFrame({"col": [1, 2], "geometry": ser3})
+    with pytest.raises(AssertionError):
+        assert_geodataframe_equal(gdf1, gdf3)

@@ -6,7 +6,7 @@ import operator
 import typing
 import warnings
 from functools import lru_cache
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, Self
 
 import numpy as np
 import pandas as pd
@@ -71,9 +71,25 @@ geometry_type_values = np.array(list(type_mapping.values()), dtype=object)
 
 
 class GeometryDtype(ExtensionDtype):
-    type = BaseGeometry
-    name = "geometry"
+    # name = "geometry"
     na_value = None
+    engine = "planar"
+
+    _metadata = ("engine",)
+
+    def __init__(self, engine="planar"):
+        self.engine = engine
+        # TODO I think consensus engine -> compute, and this is something else?
+        #  in parquet, this is logical type, in geoparquet this is edges
+
+    @property
+    def type(self):
+        if self.engine == "planar":
+            return BaseGeometry
+        elif self.engine == "spherical":
+            import spherely
+
+            return spherely.Geography
 
     @classmethod
     def construct_from_string(cls, string):
@@ -81,14 +97,74 @@ class GeometryDtype(ExtensionDtype):
             raise TypeError(
                 f"'construct_from_string' expects a string, got {type(string)}"
             )
-        elif string == cls.name:
+        elif string == "geometry":
             return cls()
+        elif string == "geometry[spherical]":
+            return cls(engine="spherical")
         else:
             raise TypeError(f"Cannot construct a '{cls.__name__}' from '{string}'")
 
-    @classmethod
-    def construct_array_type(cls):
-        return GeometryArray
+    def construct_array_type(self):
+        if self.engine == "planar":
+            return GeometryArray
+        elif self.engine == "spherical":
+            from geopandas._array_spherical import GeographyArray
+
+            return GeographyArray
+
+    def __repr__(self):
+        if self.engine == "spherical":
+            return "geometry[spherical]"
+        else:
+            return "geometry"
+
+    def __str__(self):
+        # this is here for BaseConstructorsTest.test_from_dtype
+        return self.__repr__()
+
+    @property
+    def name(self):
+        # must be consistent with __str__
+        if self.engine == "planar":
+            return "geometry"
+        else:
+            return "geometry[spherical]"
+
+    def __eq__(self, other: object) -> bool:
+        """
+        Check whether 'other' is equal to self.
+
+        By default, 'other' is considered equal if either
+
+        * it's a string matching 'self.name'.
+        * it's an instance of this type and all of the attributes
+          in ``self._metadata`` are equal between `self` and `other`.
+
+        Parameters
+        ----------
+        other : Any
+
+        Returns
+        -------
+        bool
+        """
+        if isinstance(other, str):
+            if other == "geometry":
+                return True
+            try:
+                other = self.construct_from_string(other)
+            except (TypeError, ImportError):
+                # TypeError if `other` is not a valid string
+                # ImportError if spherely is not installed for "geometry[spherical]"
+                return False
+        if isinstance(other, type(self)):
+            return self.engine == other.engine
+        return False
+
+    def __hash__(self):
+        # This is here because python requires __hash__ to be defined
+        # if __eq__ is overwritten for something to be hashable
+        return hash(self.engine)
 
 
 register_extension_dtype(GeometryDtype)
@@ -346,13 +422,84 @@ def points_from_xy(
     return GeometryArray(shapely.points(x, y, z), crs=crs)
 
 
-class GeometryArray(ExtensionArray):
+class BaseGeometryArray(ExtensionArray):
+    _scalar_type: object
+
+    def __getitem__(self, idx) -> Self | BaseGeometry:
+        if isinstance(idx, numbers.Integral):
+            return self._data[idx]
+        elif (
+            isinstance(idx, slice)
+            and idx.start is None
+            and idx.stop is None
+            and idx.step is None
+        ):
+            # special case of a full slice -> preserve the sindex
+            # (to ensure view() preserves it as well)
+            result = type(self)(self._data[idx], crs=self.crs)
+            result._sindex = self._sindex
+            return result
+
+        # array-like, slice
+        # validate and convert IntegerArray/BooleanArray
+        # to numpy array, pass-through non-array-like indexers
+        idx = pd.api.indexers.check_array_indexer(self, idx)
+        return type(self)(self._data[idx], crs=self.crs)
+
+    def __setitem__(self, key, value):
+        # validate and convert IntegerArray/BooleanArray
+        # keys to numpy array, pass-through non-array-like indexers
+        key = pd.api.indexers.check_array_indexer(self, key)
+        if isinstance(value, pd.Series):
+            value = value.values
+        if isinstance(value, pd.DataFrame):
+            value = value.values.flatten()
+        if isinstance(value, list | np.ndarray):
+            value = from_shapely(value)
+        if isinstance(value, type(self)):
+            if isinstance(key, numbers.Integral):
+                raise ValueError("cannot set a single element with an array")
+            self._data[key] = value._data
+        elif isinstance(value, self._scalar_type) or isna(value):
+            if isna(value):
+                # internally only use None as missing value indicator
+                # but accept others
+                value = None
+            elif isinstance(value, self._scalar_type):
+                value = from_shapely([value])._data[0]
+            else:
+                raise TypeError("should be valid geometry")
+            if isinstance(key, slice | list | np.ndarray):
+                value_array = np.empty(1, dtype=object)
+                value_array[:] = [value]
+                self._data[key] = value_array
+            else:
+                self._data[key] = value
+        else:
+            raise TypeError(
+                f"Value should be either a {self._scalar_type} or None, got {value!s}"
+            )
+
+        # invalidate spatial index
+        self._sindex = None
+
+        # TODO: use this once pandas-dev/pandas#33457 is fixed
+        # if hasattr(value, "crs"):
+        #     if value.crs and (value.crs != self.crs):
+        #         raise ValueError(
+        #             "CRS mismatch between CRS of the passed geometries "
+        #             "and CRS of existing geometries."
+        #         )
+
+
+class GeometryArray(BaseGeometryArray):
     """Class wrapping a numpy array of Shapely objects.
 
     It also holds the array-based implementations.
     """
 
     _dtype = GeometryDtype()
+    _scalar_type = BaseGeometry
 
     def __init__(self, data, crs: Any | None = None):
         if isinstance(data, self.__class__):
@@ -463,72 +610,6 @@ class GeometryArray(ExtensionArray):
 
     def __len__(self) -> int:
         return self.shape[0]
-
-    def __getitem__(self, idx) -> GeometryArray:
-        if isinstance(idx, numbers.Integral):
-            return self._data[idx]
-        elif (
-            isinstance(idx, slice)
-            and idx.start is None
-            and idx.stop is None
-            and idx.step is None
-        ):
-            # special case of a full slice -> preserve the sindex
-            # (to ensure view() preserves it as well)
-            result = GeometryArray(self._data[idx], crs=self.crs)
-            result._sindex = self._sindex
-            return result
-
-        # array-like, slice
-        # validate and convert IntegerArray/BooleanArray
-        # to numpy array, pass-through non-array-like indexers
-        idx = pd.api.indexers.check_array_indexer(self, idx)
-        return GeometryArray(self._data[idx], crs=self.crs)
-
-    def __setitem__(self, key, value):
-        # validate and convert IntegerArray/BooleanArray
-        # keys to numpy array, pass-through non-array-like indexers
-        key = pd.api.indexers.check_array_indexer(self, key)
-        if isinstance(value, pd.Series):
-            value = value.values
-        if isinstance(value, pd.DataFrame):
-            value = value.values.flatten()
-        if isinstance(value, list | np.ndarray):
-            value = from_shapely(value)
-        if isinstance(value, GeometryArray):
-            if isinstance(key, numbers.Integral):
-                raise ValueError("cannot set a single element with an array")
-            self._data[key] = value._data
-        elif isinstance(value, BaseGeometry) or isna(value):
-            if isna(value):
-                # internally only use None as missing value indicator
-                # but accept others
-                value = None
-            elif isinstance(value, BaseGeometry):
-                value = from_shapely([value])._data[0]
-            else:
-                raise TypeError("should be valid geometry")
-            if isinstance(key, slice | list | np.ndarray):
-                value_array = np.empty(1, dtype=object)
-                value_array[:] = [value]
-                self._data[key] = value_array
-            else:
-                self._data[key] = value
-        else:
-            raise TypeError(
-                f"Value should be either a BaseGeometry or None, got {value!s}"
-            )
-
-        # invalidate spatial index
-        self._sindex = None
-
-        # TODO: use this once pandas-dev/pandas#33457 is fixed
-        # if hasattr(value, "crs"):
-        #     if value.crs and (value.crs != self.crs):
-        #         raise ValueError(
-        #             "CRS mismatch between CRS of the passed geometries "
-        #             "and CRS of existing geometries."
-        #         )
 
     def __getstate__(self):
         return (self.to_wkb(), self._crs)
@@ -1544,6 +1625,10 @@ class GeometryArray(ExtensionArray):
             NumPy ndarray with 'dtype' for its dtype.
         """
         if isinstance(dtype, GeometryDtype):
+            if dtype.engine == "spherical":
+                from geopandas._array_spherical import GeographyArray
+
+                return GeographyArray.from_shapely(self)
             if copy:
                 return self.copy()
             else:
