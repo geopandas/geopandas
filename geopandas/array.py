@@ -71,6 +71,8 @@ geometry_type_values = np.array(list(type_mapping.values()), dtype=object)
 
 
 class GeometryDtype(ExtensionDtype):
+    """GeoPandas dtype for geometry typed arrays."""
+
     type = BaseGeometry
     name = "geometry"
     na_value = None

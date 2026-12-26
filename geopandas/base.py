@@ -135,6 +135,8 @@ def _delegate_geo_method(op, this, **kwargs):
 
 
 class GeoPandasBase:
+    """Base class for shared geometry methods across GeoSeries and GeoDataFrame."""
+
     @property
     def area(self):
         """Return a ``Series`` containing the area of each geometry in the

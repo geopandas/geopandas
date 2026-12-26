@@ -1431,6 +1431,8 @@ def _set_axis_labels(ax, crs, add_labels=False):
 
 @doc(plot_dataframe)
 class GeoplotAccessor(PlotAccessor):
+    """GeoDataFrame extended plotting accessor for spatial data."""
+
     _pandas_kinds = PlotAccessor._all_kinds
 
     def __call__(self, *args, **kwargs):  # noqa: D102

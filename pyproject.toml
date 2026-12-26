@@ -192,10 +192,6 @@ ignore = [
     ### Additional checks that don't pass yet
     # Missing docstring in public module
     "D100",
-    # Missing docstring in public class
-    "D101",
-#    # Missing docstring in public method
-#    "D102",
     # Missing docstring in public function
     "D103",
     # Missing docstring in public package
