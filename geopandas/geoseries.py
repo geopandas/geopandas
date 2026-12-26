@@ -1322,7 +1322,7 @@ class GeoSeries(GeoPandasBase, Series):
             Whether to retain the index of the GeoSeries as the id property
             in the generated GeoJSON. Default is False, but may want True
             if the index is just arbitrary row numbers.
-        to_wgs84: bool, optional, default: False
+        to_wgs84 : bool, optional, default: False
             If the CRS is set on the active geometry column it is exported as
             WGS84 (EPSG:4326) to meet the `2016 GeoJSON specification
             <https://tools.ietf.org/html/rfc7946>`_.

@@ -61,8 +61,8 @@ def create_spatialite(con, df):
 
     Parameters
     ----------
-    `con`: ``sqlite3.Connection``
-    `df`: ``GeoDataFrame``
+    con : ``sqlite3.Connection``
+    df : ``GeoDataFrame``
     """
 
     with con:

@@ -259,3 +259,28 @@ allow-dunder-method-names = [
     "__finalize__",
     "__geo_interface__",
 ]
+
+#[tool.numpydoc_validation]
+#checks = [
+#    "all",   # report on all checks, except the below
+#    "EX01",
+#    "SA01",
+#    "ES01",
+#]
+## remember to use single quotes for regex in TOML
+#exclude = [  # don't report on objects that match any of these regex
+#    '\.undocumented_method$',
+#    '\.__repr__$',
+#]
+#exclude_files = [ # don't process filepaths that match these regex
+#    '^tests/.*',
+#    '^module/gui.*',
+#]
+#override_SS05 = [  # override SS05 to allow docstrings starting with these words
+#    '^Process ',
+#    '^Assess ',
+#    '^Access ',
+#]
+
+[tool.numpydoc_validation]
+checks = ["PR10"]

@@ -218,7 +218,7 @@ def _geom_predicate_query(left_df, right_df, predicate, distance, on_attribute=N
     right_df : GeoDataFrame
     predicate : string
         Binary predicate to query.
-    on_attribute: list, default None
+    on_attribute : list, default None
         list of column names to merge on along with geometry
 
 
@@ -449,7 +449,7 @@ def _frame_join(
         Suffix to apply to overlapping column names (left GeoDataFrame).
     rsuffix : string
         Suffix to apply to overlapping column names (right GeoDataFrame).
-    on_attribute: list, default None
+    on_attribute : list, default None
         list of column names to merge on along with geometry
 
 

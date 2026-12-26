@@ -264,14 +264,14 @@ class TestGeomMethods:
 
         expected : str
             The operation to be tested. e.g., 'intersection'
-        left: GeoSeries
-        right: GeoSeries
-        fcmp: function
+        left : GeoSeries
+        right : GeoSeries
+        fcmp : function
             Called with the result of the operation and expected. It should
             assert if the result is incorrect
-        left_df: bool
+        left_df : bool
             If the left input should also be called with a GeoDataFrame
-        right_df: bool
+        right_df : bool
             Indicates whether the right input should be called with a
             GeoDataFrame
 

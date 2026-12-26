@@ -140,6 +140,10 @@ def _read_postgis(
     It is also possible to use :meth:`~GeoDataFrame.read_file` to read from a database.
     Especially for file geodatabases like GeoPackage or SpatiaLite this can be easier.
 
+    See the documentation for pandas.read_sql for further explanation
+    of the following parameters:
+    index_col, coerce_float, parse_dates, params, chunksize
+
     Parameters
     ----------
     sql : string
@@ -157,9 +161,6 @@ def _read_postgis(
         If specified, return an iterator where chunksize is the number of rows to
         include in each chunk.
 
-    See the documentation for pandas.read_sql for further explanation
-    of the following parameters:
-    index_col, coerce_float, parse_dates, params, chunksize
 
     Returns
     -------

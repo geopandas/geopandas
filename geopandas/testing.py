@@ -127,10 +127,10 @@ def assert_geoseries_equal(
         If False, use geom_equals.
     check_geom_type : bool, default False
         If True, check that all the geom types are equal.
-    check_crs: bool, default True
+    check_crs : bool, default True
         If `check_series_type` is True, then also check that the
         crs matches.
-    normalize: bool, default False
+    normalize : bool, default False
         If True, normalize the geometries before comparing equality.
         Typically useful with ``check_less_precise=True``, which uses
         ``geom_equals_exact`` and requires exact coordinate order.
@@ -246,10 +246,10 @@ def assert_geodataframe_equal(
         If True, use geom_equals_exact. if False, use geom_equals.
     check_geom_type : bool, default False
         If True, check that all the geom types are equal.
-    check_crs: bool, default True
+    check_crs : bool, default True
         If `check_frame_type` is True, then also check that the
         crs matches.
-    normalize: bool, default False
+    normalize : bool, default False
         If True, normalize the geometries before comparing equality.
         Typically useful with ``check_less_precise=True``, which uses
         ``geom_equals_exact`` and requires exact coordinate order.
