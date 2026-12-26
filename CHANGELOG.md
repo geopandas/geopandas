@@ -11,6 +11,11 @@ New features and improvements:
   geodesic computation when needed. In GeoPandas 2.0, geodesic calculations will 
   be enabled by default (#3615).
 
+Bug fixes:
+
+- Fix `GeoDataFrame.add_prefix` and `GeoDataFrame.add_suffix` losing track of the
+  active geometry column when renaming the columns (#2411).
+
 ## Version 1.2.1 (December 2, 2026)
 
 Change to a new feature in 1.2.0:

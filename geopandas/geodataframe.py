@@ -2021,6 +2021,22 @@ default 'snappy'
             copied._geometry_column_name = self._geometry_column_name
         return copied
 
+    @doc(pd.DataFrame.add_prefix)
+    def add_prefix(self, prefix: str, axis=None) -> GeoDataFrame:
+        result = super().add_prefix(prefix, axis=axis)
+        is_column_axis = axis is None or self._get_axis_number(axis) == 1
+        if is_column_axis:
+            result._geometry_column_name = f"{prefix}{self._geometry_column_name}"
+        return result
+
+    @doc(pd.DataFrame.add_suffix)
+    def add_suffix(self, suffix: str, axis=None) -> GeoDataFrame:
+        result = super().add_suffix(suffix, axis=axis)
+        is_column_axis = axis is None or self._get_axis_number(axis) == 1
+        if is_column_axis:
+            result._geometry_column_name = f"{self._geometry_column_name}{suffix}"
+        return result
+
     @doc(pd.DataFrame)
     def apply(
         self,
