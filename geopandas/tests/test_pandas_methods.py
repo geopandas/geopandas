@@ -534,6 +534,22 @@ def test_unique():
     assert_array_equal(s.unique(), exp)
 
 
+def test_unique_missing():
+    s = GeoSeries([Point(0, 0), None, Point(0, 0), None, Point(2, 2)])
+    res = s.unique()
+    assert isinstance(res, geopandas.array.GeometryArray)
+    assert len(res) == 3
+    assert res[0].equals(Point(0, 0))
+    assert res[1] is None
+    assert res[2].equals(Point(2, 2))
+    assert s.nunique() == 2
+    assert s.nunique(dropna=False) == 3
+
+    res = GeoSeries([None, None]).unique()
+    assert len(res) == 1
+    assert res[0] is None
+
+
 def test_value_counts():
     # each object is considered unique
     s = GeoSeries([Point(0, 0), Point(1, 1), Point(0, 0)])
