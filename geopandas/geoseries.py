@@ -792,16 +792,16 @@ class GeoSeries(GeoPandasBase, Series):
     def __getitem__(self, key):
         return self._wrapped_pandas_method("__getitem__", key)
 
-    @doc(pd.Series)
-    def sort_index(self, *args, **kwargs):  # noqa: D102
+    @doc(pd.Series.sort_index)
+    def sort_index(self, *args, **kwargs):
         return self._wrapped_pandas_method("sort_index", *args, **kwargs)
 
-    @doc(pd.Series)
-    def take(self, *args, **kwargs):  # noqa: D102
+    @doc(pd.Series.take)
+    def take(self, *args, **kwargs):
         return self._wrapped_pandas_method("take", *args, **kwargs)
 
-    @doc(pd.Series)
-    def apply(self, func, convert_dtype: bool | None = None, args=(), **kwargs):  # noqa: D102
+    @doc(pd.Series.apply)
+    def apply(self, func, convert_dtype: bool | None = None, args=(), **kwargs):
         if convert_dtype is not None:
             kwargs["convert_dtype"] = convert_dtype
 
@@ -1004,7 +1004,7 @@ class GeoSeries(GeoPandasBase, Series):
             return False
 
     @doc(plot_series)
-    def plot(self, *args, **kwargs):  # noqa: D102
+    def plot(self, *args, **kwargs):
         return plot_series(self, *args, **kwargs)
 
     @doc(_explore_geoseries)

@@ -250,6 +250,7 @@ section-order = [
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
+ignore-decorators = ["geopandas._decorator.doc"]
 
 [tool.ruff.lint.pylint]
 allow-dunder-method-names = [
