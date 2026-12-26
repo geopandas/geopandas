@@ -284,7 +284,21 @@ allow-dunder-method-names = [
 [tool.numpydoc_validation]
 checks = [
     "GL01", "GL05", "GL06",
-    # "GL08", use Ruff, D101, D102, D103 instead, better for private methods
+    "GL09",
+    "GL10",
+    "SS01",
+    "SS02",
+    "SS03",
+    "SS04",
+    # Parameters not documented, consider enabling
+#    "PR01",
+    # Unknown parameters - enabled after fixing kwargs
+#    "PR02",
+    "PR03",
+#    "PR04",
+#    "PR05",
+#    "PR06",
+#    "PR07",
     "PR10"
 ]
 exclude_files = ['.*[/\\]tests[/\\]', '.*conftest\.py$']

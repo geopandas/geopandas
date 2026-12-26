@@ -2519,14 +2519,14 @@ default 'snappy'
             Name of the target table.
         con : sqlalchemy.engine.Connection or sqlalchemy.engine.Engine
             Active connection to the PostGIS database.
+        schema : string, optional
+            Specify the schema. If None, use default schema: 'public'.
         if_exists : {'fail', 'replace', 'append'}, default 'fail'
             How to behave if the table already exists:
 
             - fail: Raise a ValueError.
             - replace: Drop the table before inserting new values.
             - append: Insert new values to the existing table.
-        schema : string, optional
-            Specify the schema. If None, use default schema: 'public'.
         index : bool, default False
             Write DataFrame index as a column.
             Uses *index_label* as the column name in the table.
