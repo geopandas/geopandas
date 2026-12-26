@@ -2916,7 +2916,7 @@ chicago_w_groceries[chicago_w_groceries["community"] == "UPTOWN"]
 
         Returns
         -------
-        df : GeoDataFrame
+        GeoDataFrame
             GeoDataFrame with new set of polygons and attributes
             resulting from the overlay
 

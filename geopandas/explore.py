@@ -255,7 +255,7 @@ def _explore(
 
     Returns
     -------
-    m : folium.folium.Map
+    folium.folium.Map
         folium :class:`~folium.folium.Map` instance
 
     Examples
@@ -1015,7 +1015,7 @@ def _explore_geoseries(
 
     Returns
     -------
-    m : folium.folium.Map
+    folium.folium.Map
         folium :class:`~folium.folium.Map` instance
 
     """

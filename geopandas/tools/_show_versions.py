@@ -8,7 +8,7 @@ def _get_sys_info():
 
     Returns
     -------
-    sys_info : dict
+    dict
         system and Python version information
     """
     python = sys.version.replace("\n", " ")

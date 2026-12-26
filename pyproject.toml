@@ -259,46 +259,38 @@ allow-dunder-method-names = [
     "__geo_interface__",
 ]
 
-#[tool.numpydoc_validation]
-#checks = [
-#    "all",   # report on all checks, except the below
-#    "EX01",
-#    "SA01",
-#    "ES01",
-#]
-## remember to use single quotes for regex in TOML
-#exclude = [  # don't report on objects that match any of these regex
-#    '\.undocumented_method$',
-#    '\.__repr__$',
-#]
-#exclude_files = [ # don't process filepaths that match these regex
-#    '^tests/.*',
-#    '^module/gui.*',
-#]
-#override_SS05 = [  # override SS05 to allow docstrings starting with these words
-#    '^Process ',
-#    '^Assess ',
-#    '^Access ',
-#]
-
 [tool.numpydoc_validation]
 checks = [
-    "GL01", "GL05", "GL06",
-    "GL09",
-    "GL10",
-    "SS01",
-    "SS02",
-    "SS03",
-    "SS04",
-    # Parameters not documented, consider enabling
-#    "PR01",
-    # Unknown parameters - enabled after fixing kwargs
-#    "PR02",
-    "PR03",
-#    "PR04",
-#    "PR05",
-#    "PR06",
-#    "PR07",
-    "PR10"
+    "all",
+    # after "all", remaining entries are removed rules
+
+    # disabled, covered by ruff
+    "GL08", # object has no docstring
+    # disabled due to kwargs instead of **kwargs - to enable
+    "PR02", # unknown parameters
+    "PR04", # parameter missing type
+    # disabled to be enabled in a follow-up
+    "GL02", # formatting - closing quotes
+    "GL03", # formatting - double line break
+    "GL07", # formatting - sections in the wrong order in docstring
+    "PR01", # parameter not documented
+    "PR07", # parameter missing description
+    # disabled because we do not conform to lint convention
+    "SS05", # starting with infinitive verb
+    "SS06", # summary should fit on a single line
+    "ES01", # extended summary not found
+    "PR06", # str vs string, bool vs bool
+    "PR08", # description should start with a capital
+    "PR09", # description should finish with full stop
+    "RT01", # return value section not found
+    "RT03", # return value has no description
+    "RT04", # return value should start with a capital
+    "RT05", # return value should finish with a full stop
+    "SA01", # see also section not found
+    "SA02", # see also section should start find with a full stop
+    "SA03", # see also section should start with a capital
+    "SA04", # see also item has no descritpion
+    "EX01", # examples section not found
+
 ]
 exclude_files = ['.*[/\\]tests[/\\]', '.*conftest\.py$']

@@ -214,7 +214,7 @@ def overlay(
 
     Returns
     -------
-    df : GeoDataFrame
+    GeoDataFrame
         GeoDataFrame with new set of polygons and attributes
         resulting from the overlay
 

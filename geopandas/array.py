@@ -338,7 +338,7 @@ def points_from_xy(
 
     Returns
     -------
-    output : GeometryArray
+    GeometryArray
     """
     x = np.asarray(x, dtype="float64")
     y = np.asarray(y, dtype="float64")
@@ -1542,7 +1542,7 @@ class GeometryArray(ExtensionArray):
 
         Returns
         -------
-        array : ndarray
+        ndarray
             NumPy ndarray with 'dtype' for its dtype.
         """
         if isinstance(dtype, GeometryDtype):
@@ -1610,7 +1610,7 @@ class GeometryArray(ExtensionArray):
 
         Returns
         -------
-        uniques : ExtensionArray
+        ExtensionArray
         """
         from pandas import factorize
 
@@ -1951,7 +1951,7 @@ class GeometryArray(ExtensionArray):
 
         Returns
         -------
-        values : numpy array
+        numpy array
         """
         if copy and (dtype is None or dtype == np.dtype("object")):
             return self._data.copy()

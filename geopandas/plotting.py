@@ -453,7 +453,7 @@ def _plot_point_collection(
 
     Returns
     -------
-    collection : matplotlib.collections.Collection that was plotted
+    matplotlib.collections.Collection that was plotted
     """
     geoms, multiindex = shapely.get_parts(geoms.values, return_index=True)
 
@@ -572,7 +572,7 @@ def plot_series(
 
     Returns
     -------
-    ax : matplotlib axes instance
+    matplotlib axes instance
     """  # noqa: E501
     try:
         import matplotlib  # noqa: F401
@@ -890,7 +890,7 @@ def plot_dataframe(
 
     Returns
     -------
-    ax : matplotlib axes instance
+    matplotlib axes instance
 
     Examples
     --------
