@@ -11,6 +11,11 @@ New features and improvements:
   geodesic computation when needed. In GeoPandas 2.0, geodesic calculations will 
   be enabled by default (#3615).
 
+Bug fixes:
+
+- Avoid empty tooltips and popups in `explore` when no displayable attributes
+  remain (#2168).
+
 ## Version 1.2.1 (December 2, 2026)
 
 Change to a new feature in 1.2.0:
