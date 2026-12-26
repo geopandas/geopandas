@@ -486,3 +486,33 @@ def test_clip_sorting(point_gdf2):
     assert not (sorted(unsorted_clipped_gdf.index) == unsorted_clipped_gdf.index).all()
     assert (sorted(sorted_clipped_gdf.index) == sorted_clipped_gdf.index).all()
     assert_index_equal(expected_sorted_index, sorted_clipped_gdf.index, exact="equiv")
+
+
+@pytest.mark.parametrize(
+    "geoms",
+    [
+        [box(4, 0, 8, 4)],  # polygon touching mask edge -> LineString
+        [box(4, 4, 8, 8)],  # polygon touching mask corner -> Point
+        [None, box(4, 0, 8, 4)],  # leading None + touching polygon -> LineString
+        [LineString([(4, 2), (8, 2)])],  # line touching mask edge -> Point
+    ],
+)
+def test_clip_keep_geom_type_only_different_type(geoms):
+    """GH3878: keep_geom_type=True drops non-original types even when no
+    geometry of the original type remains."""
+    mask = box(0, 0, 4, 4)
+    gdf = GeoDataFrame(geometry=geoms)
+    clipped_gdf = gdf.clip(mask, keep_geom_type=True)
+    assert clipped_gdf.empty
+    assert_geodataframe_equal(clipped_gdf, gdf.iloc[:0])
+
+    clipped_gs = gdf.geometry.clip(mask, keep_geom_type=True)
+    assert clipped_gs.empty
+    assert_geoseries_equal(clipped_gs, gdf.geometry.iloc[:0])
+
+
+def test_clip_keep_geom_type_points(point_gdf, single_rectangle_gdf):
+    """keep_geom_type=True preserves points clipped to a polygon mask."""
+    clipped = clip(point_gdf, single_rectangle_gdf, keep_geom_type=True)
+    expected = clip(point_gdf, single_rectangle_gdf, keep_geom_type=False)
+    assert_geodataframe_equal(clipped, expected)

@@ -135,7 +135,7 @@ def clip(gdf, mask, keep_geom_type=False, sort=False):
         possibly leading to slightly different results.
     keep_geom_type : boolean, default False
         If True, return only geometries of original type in case of intersection
-        resulting in multiple geometry types or GeometryCollections.
+        resulting in other geometry types or GeometryCollections.
         If False, return all resulting geometries (potentially mixed-types).
     sort : boolean, default False
         If True, the results will be sorted in ascending order using the
@@ -230,39 +230,28 @@ def clip(gdf, mask, keep_geom_type=False, sort=False):
                 stacklevel=2,
             )
         else:
-            # Check that the gdf for multiple geom types (points, lines and/or polys)
-            orig_types_total = sum(
-                [
-                    gdf.geom_type.isin(POLYGON_GEOM_TYPES).any(),
-                    gdf.geom_type.isin(LINE_GEOM_TYPES).any(),
-                    gdf.geom_type.isin(POINT_GEOM_TYPES).any(),
-                ]
-            )
-
-            # Check how many geometry types are in the clipped GeoDataFrame
-            clip_types_total = sum(
-                [
-                    clipped.geom_type.isin(POLYGON_GEOM_TYPES).any(),
-                    clipped.geom_type.isin(LINE_GEOM_TYPES).any(),
-                    clipped.geom_type.isin(POINT_GEOM_TYPES).any(),
-                ]
-            )
-
-            # Check there aren't any new geom types in the clipped GeoDataFrame
-            more_types = orig_types_total < clip_types_total
+            # Check the geometry types present in gdf (points, lines and/or polys)
+            orig_has_poly = gdf.geom_type.isin(POLYGON_GEOM_TYPES).any()
+            orig_has_line = gdf.geom_type.isin(LINE_GEOM_TYPES).any()
+            orig_has_point = gdf.geom_type.isin(POINT_GEOM_TYPES).any()
+            orig_types_total = sum([orig_has_poly, orig_has_line, orig_has_point])
 
             if orig_types_total > 1:
                 warnings.warn(
                     "keep_geom_type can not be called on a mixed type GeoDataFrame.",
                     stacklevel=2,
                 )
-            elif new_collection or more_types:
-                orig_type = gdf.geom_type.iloc[0]
+            elif orig_types_total == 1:
+                if orig_has_poly:
+                    target_types = POLYGON_GEOM_TYPES
+                elif orig_has_line:
+                    target_types = LINE_GEOM_TYPES
+                else:
+                    target_types = POINT_GEOM_TYPES
+
                 if new_collection:
                     clipped = clipped.explode(index_parts=False)
-                if orig_type in POLYGON_GEOM_TYPES:
-                    clipped = clipped.loc[clipped.geom_type.isin(POLYGON_GEOM_TYPES)]
-                elif orig_type in LINE_GEOM_TYPES:
-                    clipped = clipped.loc[clipped.geom_type.isin(LINE_GEOM_TYPES)]
+                if not clipped.geom_type.isin(target_types).all():
+                    clipped = clipped.loc[clipped.geom_type.isin(target_types)]
 
     return clipped
