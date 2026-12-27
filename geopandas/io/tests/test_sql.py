@@ -753,6 +753,10 @@ class TestIO:
             with engine.connect() as conn:
                 sql = text(f"SELECT geom2::text, geometry::text FROM {table};")
                 results.append(conn.execute(sql).fetchall())
+                if with_dtype:
+                    # WKT has no SRID, it has to come from the column type
+                    sql = text(f"SELECT ST_SRID(geom2) FROM {table};")
+                    assert conn.execute(sql).scalars().all() == [4326, None]
 
         assert results[0] == results[1]
         assert results[1][0][0] is not None
