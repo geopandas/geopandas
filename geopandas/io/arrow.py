@@ -5,7 +5,10 @@ from packaging.version import Version
 from typing import Literal, get_args
 
 import numpy as np
-from pandas import DataFrame, Series
+from pandas import ArrowDtype, DataFrame, Series
+from pandas._libs import lib
+from pandas.io._util import _arrow_dtype_mapping
+from pandas.util._validators import check_dtype_backend
 
 import shapely
 
@@ -815,6 +818,7 @@ def _read_parquet(
     storage_options=None,
     bbox=None,
     to_pandas_kwargs=None,
+    dtype_backend=lib.no_default,
     **kwargs,
 ):
     """
@@ -874,6 +878,12 @@ def _read_parquet(
         columns to a pandas DataFrame. For example, you can use this to control the
         dtype conversion of the columns. By default, the `to_pandas` method is called
         with no additional arguments.
+    dtype_backend : {"numpy_nullable", "pyarrow"}, optional
+        Data type backend for non-geometry columns. ``"numpy_nullable"``
+        uses pandas nullable dtypes; ``"pyarrow"`` uses PyArrow-backed
+        dtypes. If omitted, the default Arrow-to-pandas conversion is used.
+        Geometry columns retain their GeoPandas geometry dtype.
+        Cannot be combined with ``to_pandas_kwargs["types_mapper"]``.
 
     **kwargs
         Any additional kwargs passed to :func:`pyarrow.parquet.read_table`.
@@ -995,6 +1005,20 @@ def _read_parquet(
         df_attrs = metadata[b"PANDAS_ATTRS"]
     else:
         df_attrs = None
+
+    check_dtype_backend(dtype_backend)
+
+    if dtype_backend is not lib.no_default:
+        to_pandas_kwargs = dict(to_pandas_kwargs or {})
+
+        if "types_mapper" in to_pandas_kwargs:
+            raise TypeError(
+                "Cannot specify both dtype_backend and to_pandas_kwargs['types_mapper']"
+            )
+
+        to_pandas_kwargs["types_mapper"] = (
+            ArrowDtype if dtype_backend == "pyarrow" else _arrow_dtype_mapping().get
+        )
 
     result = _arrow_to_geopandas(table, geo_metadata, to_pandas_kwargs, df_attrs)
 

@@ -19,6 +19,8 @@ Change to a new feature in 1.2.0:
   If None, labels are added only to axes without an existing label and, for axes shared 
   with others , only on the exterior of the grid (bottom for the x-axis, left for the 
   y-axis). If True, labels are added to all axes. If False, no labels are added (#3886).
+- `geopandas.read_parquet` now accepts `dtype_backend` to select nullable pandas
+  or PyArrow-backed dtypes for non-geometry columns (#3664).
 
 Bug fixes:
 
