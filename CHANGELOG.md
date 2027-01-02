@@ -10,6 +10,9 @@ New features and improvements:
   When changed to `True`, both `.area` and `.length` attributes will automatically use
   geodesic computation when needed. In GeoPandas 2.0, geodesic calculations will 
   be enabled by default (#3615).
+- Add a `method` keyword to `GeoDataFrame.to_postgis`, mirroring
+  `pandas.DataFrame.to_sql`. Passing `method="multi"` or a custom callable instead of
+  the default `COPY` allows writing empty strings without converting them to NULL (#2588).
 
 ## Version 1.2.1 (December 2, 2026)
 

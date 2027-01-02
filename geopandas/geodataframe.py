@@ -30,7 +30,7 @@ else:
 
 if typing.TYPE_CHECKING:
     import os
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
 
     import folium
     import sqlalchemy.text
@@ -2502,6 +2502,7 @@ default 'snappy'
         index_label: Iterable[str] | str | None = None,
         chunksize: int | None = None,
         dtype=None,
+        method: Literal["multi"] | Callable | None = None,
     ) -> None:
         """
         Upload GeoDataFrame into PostGIS database.
@@ -2541,6 +2542,19 @@ default 'snappy'
             Specifying the datatype for columns.
             The keys should be the column names and the values
             should be the SQLAlchemy types.
+        method : {None, 'multi', callable}, default None
+            Controls the SQL insertion clause used:
+
+            - None: Use PostgreSQL ``COPY``. This is fast, but empty strings are
+              written as NULL.
+            - 'multi': Pass multiple values in a single ``INSERT`` clause. This
+              preserves empty strings. Combine with ``chunksize`` for larger
+              DataFrames, as the number of parameters per statement is limited.
+            - callable with signature ``(pd_table, conn, keys, data_iter)``.
+
+            See the ``method`` parameter of :meth:`pandas.DataFrame.to_sql` for details.
+
+            .. versionadded:: 1.3.0
 
         Examples
         --------
@@ -2556,7 +2570,16 @@ default 'snappy'
 
         """
         geopandas.io.sql._write_postgis(
-            self, name, con, schema, if_exists, index, index_label, chunksize, dtype
+            self,
+            name,
+            con,
+            schema,
+            if_exists,
+            index,
+            index_label,
+            chunksize,
+            dtype,
+            method,
         )
 
     plot = Accessor("plot", geopandas.plotting.GeoplotAccessor)
